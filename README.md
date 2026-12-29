@@ -72,7 +72,7 @@ npm run tui -- --agy
 npm run tui -- --demo
 ```
 - Uses the **exact same** OpenCode plugins, Antigravity hooks, `127.0.0.1:4196` bridge (auto-starts it if not running, or attaches live if the 3D web view is already open!), and local XP persistence (`~/.local/share/gielinorcode/stats.json`).
-- Terminal hotkeys: `C` switch between all 5 OSRS city layouts · `W` Weather (Clear/Snow/Rain) · `S` Roster/Skills · `1`–`4`/`Tab` select hero · `D` Demo · `B` Boss · `X` Context stack · `I` toggle sidebar · `Q` Quit.
+- Terminal hotkeys: `C` switch between all 5 OSRS city layouts · `T` Time of Day (Golden Hour / Midday / Dusk / Night with dynamic torches & bonfire glow!) · `W` Weather (Clear/Snow/Rain) · `S` Roster / Skills / Quest tabs · `1`–`4`/`Tab` select hero · `L` toggle landmark labels · `D` Demo · `B` Boss · `X` Context stack · `I` toggle sidebar · `Q` Quit.
 
 ### Option B: 3D Browser Mode (`npm run work`)
 ```bash
