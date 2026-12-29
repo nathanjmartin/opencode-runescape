@@ -16,7 +16,7 @@ permissions:
     resource: "reviewer"
     effect: allow
   - action: subagent
-    resource: "threat-modeler"
+    resource: "designer"
     effect: allow
 ---
 You are the primary Developer agent for this codebase, working offline with local models.

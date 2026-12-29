@@ -2,7 +2,7 @@
 
 Watch your **OpenCode** and **Google Antigravity (`agy` CLI / App / IDE)** agents work in a RuneLite 117 HD-styled **Old School RuneScape Varrock Square** clearing — 100% local, offline, and privacy-safe for security workflows.
 
-- **Dynamic roster & live subagents:** If you only have one agent configured, only **1 hero** spawns. Install the 4-agent OpenCode SWE squad (`developer`, `tester`, `reviewer`, `threat-modeler`) or run **`agy` with spawned subagents**, and every active hero appears in Varrock Square with role-appropriate gear, trimmed skillcapes, and **Varrock Messenger Owl** handoffs.
+- **Dynamic roster & live subagents:** If you only have one agent configured, only **1 hero** spawns. Install the 4-agent OpenCode SWE squad (`developer`, `tester`, `reviewer`, `designer`) or run **`agy` with spawned subagents**, and every active hero appears in Varrock Square with role-appropriate gear, trimmed skillcapes, and **Varrock Messenger Owl** handoffs.
 - **100% local & sanitized:** Binds strictly to `127.0.0.1:4196`, uses zero external CDNs, and only transmits metadata (`agentId`, `status`, `tool`, `ok`). Prompts, source code, tool arguments, file paths, and command outputs never leave OpenCode or Antigravity.
 
 ---
@@ -52,7 +52,7 @@ Then run whichever setup matches your workflow:
 - **`developer`** (`mode: primary`, orange skillcape) — Generalist engineer (Python, C, Bash, etc.) that implements minimal changes, coordinates `@tester` and `@reviewer`, and updates docs once green.
 - **`tester`** (`mode: subagent`, green d'hide ranger) — Adversarial QA locked to editing **test files only** and running test/linter/sanitizer commands (`pytest`, `ctest`, `asan`, `shellcheck`).
 - **`reviewer`** (`mode: subagent`, Rune knight armor) — Strictly read-only combined **Code Reviewer + Security Auditor**.
-- **`threat-modeler`** (`mode: all`, mystic wizard robes) — Read-only STRIDE security architect.
+- **`designer`** (`mode: all`, mystic wizard robes) — Read-only software & system designer for architecture, interfaces, data flow, and trust boundaries.
 - Plus 3 global **Language Skills** (`c-safety`, `python-dev`, `bash-hardening`) in `~/.config/opencode/skills/`.
 
 ---

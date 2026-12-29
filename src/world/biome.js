@@ -922,7 +922,7 @@ export function buildBiome(scene) {
   }
   biomeGroup.add(stall);
 
-  // 4 Individual Hero Cottages around Varrock Square (Developer, Tester, Reviewer, Threat Modeler)
+  // 4 Individual Hero Cottages around Varrock Square (Developer, Tester, Reviewer, Designer)
   const glowingWindows = [];
   const cottageData = [];
   const snowCaps = [];
@@ -1007,7 +1007,7 @@ export function buildBiome(scene) {
   buildHeroCottage(-12.6, -2.5, Math.PI / 2, 0xe67e22, 'Developer');
   buildHeroCottage(12.6, -2.5, -Math.PI / 2, 0x22c55e, 'Tester');
   buildHeroCottage(12.6, 4.5, -Math.PI / 2, 0x38bdf8, 'Reviewer');
-  buildHeroCottage(-12.6, 9.2, Math.PI / 2, 0xa855f7, 'Threat Modeler');
+  buildHeroCottage(-12.6, 9.2, Math.PI / 2, 0xa855f7, 'Designer');
 
   // Stone rose planters around Varrock Square corners
   for (const [px, pz] of [[-4.0, -0.7], [4.0, -0.7], [-4.0, 3.8], [4.0, 3.8]]) {

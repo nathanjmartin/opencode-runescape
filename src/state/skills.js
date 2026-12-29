@@ -40,7 +40,7 @@ export class SkillTracker {
       { id: 'patch', label: 'Forge patch at Horvik’s Smithy', role: 'Developer', state: 'pending' },
       { id: 'test', label: 'Defeat Test Boss in Arena', role: 'Tester', state: 'pending' },
       { id: 'review', label: 'Mine & audit diff for flaws', role: 'Reviewer', state: 'pending' },
-      { id: 'threat', label: 'Channel threat model at Altar', role: 'Threat Modeler', state: 'pending' },
+      { id: 'design', label: 'Draft architecture at Altar', role: 'Designer', state: 'pending' },
     ];
     this.completedLoops = 0;
     this._syncTimer = null;
@@ -202,7 +202,7 @@ export class SkillTracker {
   }
 
   updateQuestFromActivity(station, ok = true) {
-    const map = { anvil: 'patch', combat: 'test', mine: 'review', altar: 'threat' };
+    const map = { anvil: 'patch', combat: 'test', mine: 'review', altar: 'design' };
     const stepId = map[station];
     if (!stepId) return false;
 

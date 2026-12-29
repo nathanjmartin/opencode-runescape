@@ -18,7 +18,7 @@ async function post(payload) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-await post({ type: 'agent.activity', agentId: 'threat-modeler', status: 'thinking', tool: '' });
+await post({ type: 'agent.activity', agentId: 'designer', status: 'thinking', tool: '' });
 await wait(700);
 await post({ type: 'tool.before', agentId: 'developer', status: 'busy', tool: 'edit' });
 await wait(700);
@@ -26,5 +26,5 @@ await post({ type: 'tool.before', agentId: 'tester', status: 'busy', tool: 'bash
 await wait(700);
 await post({ type: 'tool.before', agentId: 'reviewer', status: 'busy', tool: 'grep' });
 await wait(700);
-await post({ type: 'session.idle', agentId: 'threat-modeler', status: 'idle' });
+await post({ type: 'session.idle', agentId: 'designer', status: 'idle' });
 console.log('Done sending 4-agent test events.');

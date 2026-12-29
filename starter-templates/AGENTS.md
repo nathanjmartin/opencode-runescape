@@ -1,7 +1,7 @@
 # Project Instructions (`AGENTS.md`)
 
 > Drop this file into the root of any work repo and fill in the bracketed sections.
-> OpenCode automatically injects `AGENTS.md` into every agent (`developer`, `tester`, `reviewer`, `threat-modeler`) so they all share the same ground truth without needing a separate documentation agent.
+> OpenCode automatically injects `AGENTS.md` into every agent (`developer`, `tester`, `reviewer`, `designer`) so they all share the same ground truth without needing a separate documentation agent.
 
 ## Overview
 - **What this repo does:** [1–2 sentence summary of the service, CLI, or library]
@@ -24,7 +24,7 @@
 - [Add any repo-specific auth, crypto, privilege, or compliance rules here.]
 
 ## Engineering Workflow Loop
-1. For large or security-sensitive changes, switch to `threat-modeler` (`Tab`) first to outline trust boundaries and a plan.
+1. For larger features or refactors, switch to `designer` (`Tab`) first to plan architecture, interfaces, and trust boundaries.
 2. Implement minimal, clean changes as `developer` (`Tab`), loading relevant skills (`c-safety`, `python-dev`, `bash-hardening`).
 3. Run `@tester` to add edge-case tests and verify tests/sanitizers pass (without altering production code).
 4. Run `@reviewer` for a fresh-context code & security diff review.

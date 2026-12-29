@@ -101,7 +101,7 @@ export const STATIONS = {
       { x: -10.8, z: -2.5 }, // Cottage 1 (Developer - West North, orange sign)
       { x: 10.8, z: -2.5 },  // Cottage 2 (Tester - East North, green sign)
       { x: 10.8, z: 4.5 },   // Cottage 3 (Reviewer - East South, cyan sign)
-      { x: -10.8, z: 9.2 },  // Cottage 4 (Threat Modeler - SW Cottage, purple sign)
+      { x: -10.8, z: 9.2 },  // Cottage 4 (Designer - SW Cottage, purple sign)
     ],
     examine: 'Cozy Varrock cottages where idle agents head home to sleep between prompts.',
   },
@@ -270,7 +270,7 @@ export function inferArchetype(agent) {
   if (hay.includes('sec') || hay.includes('audit') || hay.includes('review') || hay.includes('vuln')) {
     return 'knight';
   }
-  if (hay.includes('threat') || hay.includes('plan') || hay.includes('arch') || hay.includes('model')) {
+  if (hay.includes('design') || hay.includes('plan') || hay.includes('arch') || hay.includes('model') || hay.includes('threat')) {
     return 'wizard';
   }
   if (hay.includes('test') || hay.includes('qa') || hay.includes('explore') || hay.includes('recon') || hay.includes('search')) {
@@ -286,7 +286,7 @@ export function getExamineLine(agent) {
   }
   const defaults = {
     knight: 'Sworn defender of Varrock. Never trusts unsanitized input.',
-    wizard: "Studies attack surfaces at Aubury's Rune Circle.",
+    wizard: "Drafts architecture blueprints at Aubury's Rune Circle.",
     ranger: 'Stress-tests every edge case on the Varrock Guard Dummies.',
     smith: "Hammers clean patches at Horvik's Varrock anvil.",
   };

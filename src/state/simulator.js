@@ -53,11 +53,11 @@ export const ROSTER_PRESETS = {
       description: 'Read-only Code Reviewer & Security Auditor inspecting diffs for bugs and vulns.',
     },
     {
-      id: 'threat-modeler',
-      name: 'Threat Modeler',
+      id: 'designer',
+      name: 'Designer',
       mode: 'all',
       color: '#a855f7',
-      description: 'Read-only STRIDE security architect mapping trust boundaries before big edits.',
+      description: 'Read-only system & software designer planning architecture, interfaces, and trust boundaries.',
     },
   ],
 };
@@ -84,7 +84,7 @@ const DEMO_SCRIPTS = {
     { status: 'permission', tool: 'bash', duration: 2800 },
     { status: 'idle', tool: '', duration: 3800 },
   ],
-  'threat-modeler': [
+  designer: [
     { status: 'thinking', tool: '', duration: 4000 },
     { status: 'busy', tool: 'glob', duration: 3000 },
     { status: 'thinking', tool: '', duration: 3600 },

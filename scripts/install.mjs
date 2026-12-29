@@ -175,7 +175,7 @@ if (initProject) {
 
 console.log('\n[GielinorCode] Setup complete!');
 if (installOpenCode) {
-  console.log('  • OpenCode: Press Tab inside `opencode` to switch primary agents (developer / threat-modeler / build / plan).');
+  console.log('  • OpenCode: Press Tab inside `opencode` to switch primary agents (developer / designer / build / plan).');
   console.log('  • OpenCode: Use `@tester` (test files only) and `@reviewer` (read-only code + security audit).');
 }
 if (installAgyGlobal || agyWorkspace) {
