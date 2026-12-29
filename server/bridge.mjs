@@ -138,15 +138,17 @@ function discoverConfiguredAgents() {
   const globalDir = path.join(os.homedir(), '.config', 'opencode');
   const map = new Map();
 
-  // Lowest to highest precedence: global -> project root -> project .opencode
+  // Lowest to highest precedence: global -> project root -> project .opencode (V1 agent/ + V2 agents/)
   scanConfigAgents(path.join(globalDir, 'opencode.json'), map);
   scanConfigAgents(path.join(globalDir, 'opencode.jsonc'), map);
+  scanMarkdownAgents(path.join(globalDir, 'agent'), map);
   scanMarkdownAgents(path.join(globalDir, 'agents'), map);
 
   scanConfigAgents(path.join(PROJECT_DIR, 'opencode.json'), map);
   scanConfigAgents(path.join(PROJECT_DIR, 'opencode.jsonc'), map);
   scanConfigAgents(path.join(PROJECT_DIR, '.opencode', 'opencode.json'), map);
   scanConfigAgents(path.join(PROJECT_DIR, '.opencode', 'opencode.jsonc'), map);
+  scanMarkdownAgents(path.join(PROJECT_DIR, '.opencode', 'agent'), map);
   scanMarkdownAgents(path.join(PROJECT_DIR, '.opencode', 'agents'), map);
 
   // If no custom agents are configured, show just the single default Build agent
