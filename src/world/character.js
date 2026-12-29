@@ -314,7 +314,20 @@ export class AgentCharacter {
     rPole.position.set(0, -0.22, 0.75);
     rod.add(rPole);
 
-    return { hammer, pickaxe, sword, staff, rod };
+    // Classic Dragon / Rune Woodcutting Hatchet
+    const hatchet = new THREE.Group();
+    const axHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.82, 5), flatMat(0x6b4423));
+    axHandle.rotation.x = Math.PI / 2;
+    axHandle.position.set(0, -0.56, 0.34);
+    hatchet.add(axHandle);
+    const axBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.3, 0.34),
+      flatMat(0xdc2626, { metalness: 0.75, roughness: 0.25, emissive: 0x7f1d1d, emissiveIntensity: 0.2 })
+    );
+    axBlade.position.set(0, -0.56, 0.7);
+    hatchet.add(axBlade);
+
+    return { hammer, pickaxe, sword, staff, rod, hatchet };
   }
 
   setSelected(selected) {
@@ -337,7 +350,20 @@ export class AgentCharacter {
     const st = STATIONS[activity.station] || STATIONS.campfire;
     const offset = st.standOffsets[this.slotIndex % st.standOffsets.length];
     this.target.set(st.x + offset.x, 0.04, st.z + offset.z);
-    this.lookTarget.set(st.x, 0, st.z);
+
+    // For Woodcutting, face the specific Varrock tree assigned to this slot!
+    const treeCenters = [
+      [-10.0, -8.2], // Yew
+      [10.4, -7.8],  // Magic
+      [-9.8, 7.4],   // Willow
+      [10.8, 8.6],   // Maple
+    ];
+    if (activity.station === 'woodcut') {
+      const tc = treeCenters[this.slotIndex % treeCenters.length];
+      this.lookTarget.set(tc[0], 0, tc[1]);
+    } else {
+      this.lookTarget.set(st.x, 0, st.z);
+    }
 
     for (const mesh of Object.values(this.tools)) mesh.visible = false;
     if (activity.anim === 'smith') this.tools.hammer.visible = true;
@@ -345,6 +371,7 @@ export class AgentCharacter {
     else if (activity.anim === 'attack') this.tools.sword.visible = true;
     else if (activity.anim === 'cast') this.tools.staff.visible = true;
     else if (activity.anim === 'fish') this.tools.rod.visible = true;
+    else if (activity.anim === 'chop') this.tools.hatchet.visible = true;
   }
 
   addXp(amount) {
@@ -400,8 +427,8 @@ export class AgentCharacter {
     this.actionPhase += dt;
     const anim = this.state.anim;
 
-    if (anim === 'smith' || anim === 'mine') {
-      const speed = anim === 'smith' ? 6.5 : 5.2;
+    if (anim === 'smith' || anim === 'mine' || anim === 'chop') {
+      const speed = anim === 'smith' ? 6.5 : anim === 'chop' ? 4.8 : 5.2;
       const cycle = this.actionPhase * speed;
       const beat = Math.floor(cycle / (Math.PI * 2));
       const strike = Math.sin(cycle);

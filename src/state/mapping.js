@@ -74,6 +74,21 @@ export const STATIONS = {
     ],
     examine: 'Quiet stone-walled Varrock canal where idle agents cast a line.',
   },
+  woodcut: {
+    id: 'woodcut',
+    name: 'Varrock Trees (Woodcutting)',
+    skill: 'Woodcutting',
+    color: '#84cc16',
+    x: -9.8,
+    z: -7.8,
+    standOffsets: [
+      { x: 1.4, z: 1.1 },   // Yew tree near Varrock Palace
+      { x: 19.6, z: 0.9 },  // Magic tree (x:+9.8, z:-6.9)
+      { x: 1.5, z: 15.8 },  // Willow by the Canal (x:-8.3, z:+8.0)
+      { x: 19.8, z: 16.2 }, // Maple tree SE (x:+10.0, z:+8.4)
+    ],
+    examine: 'Oak, Willow, Maple, Yew, Magic, and Redwood trees — peak AFK Woodcutting.',
+  },
   campfire: {
     id: 'campfire',
     name: 'Varrock Square Fountain',
@@ -107,13 +122,33 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
   }
 
   if (status === 'idle') {
-    const idleSpot = Math.random() < 0.35 ? 'pond' : 'campfire';
+    const roll = Math.random();
+    if (roll < 0.45) {
+      return {
+        station: 'woodcut',
+        anim: 'chop',
+        skill: 'Woodcutting',
+        xp: 0,
+        label: 'Chopping Wood (Idle)',
+        chat: 'AFK Woodcutting...',
+      };
+    }
+    if (roll < 0.85) {
+      return {
+        station: 'pond',
+        anim: 'fish',
+        skill: 'Fishing',
+        xp: 0,
+        label: 'Fishing at Canal (Idle)',
+        chat: 'AFK Fishing...',
+      };
+    }
     return {
-      station: idleSpot,
-      anim: idleSpot === 'pond' ? 'fish' : 'idle',
-      skill: idleSpot === 'pond' ? 'Fishing' : 'Agility',
+      station: 'campfire',
+      anim: 'idle',
+      skill: 'Agility',
       xp: 0,
-      label: idleSpot === 'pond' ? 'Fishing at Canal' : 'Idle at Fountain',
+      label: 'Idle at Fountain',
       chat: '',
     };
   }

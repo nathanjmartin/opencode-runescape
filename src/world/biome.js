@@ -724,49 +724,122 @@ export function buildBiome(scene) {
     biomeGroup.add(planter);
   }
 
-  // --- 10. Varrock Courtyard Oaks, Pines, Fireflies & Clouds ---
-  const treeSpots = [
-    [-12.4, -8.5, 1.25, 'oak'],
-    [12.4, -8.2, 1.2, 'oak'],
-    [13.2, 4.6, 1.25, 'oak'],
-    [11.8, 9.8, 1.1, 'pine'],
-    [5.2, 11.4, 1.15, 'oak'],
-    [-5.8, 11.4, 1.05, 'oak'],
-    [-12.4, 8.8, 1.25, 'oak'],
-    [-13.4, 4.2, 1.05, 'pine'],
+  // --- 10. Iconic OSRS Tree Species: Yew, Magic, Willow, Maple, Oak & Redwood ---
+  const magicSparkles = [];
+  const treeSpecs = [
+    { x: -10.0, z: -8.2, kind: 'yew', name: 'Yew Tree', scale: 1.25 },          // Classic Varrock Palace Yew!
+    { x: 10.4, z: -7.8, kind: 'magic', name: 'Magic Tree', scale: 1.22 },       // Shimmering arcane Magic Tree!
+    { x: -9.8, z: 7.4, kind: 'willow', name: 'Willow Tree', scale: 1.15 },      // Weeping Willow by the Canal!
+    { x: 10.8, z: 8.6, kind: 'maple', name: 'Maple Tree', scale: 1.18 },        // Fiery autumn Maple!
+    { x: 5.2, z: 11.2, kind: 'oak', name: 'Oak Tree', scale: 1.2 },             // Sturdy classic Oak!
+    { x: -5.8, z: 11.4, kind: 'redwood', name: 'Redwood Tree', scale: 1.35 },   // Towering thick Redwood!
+    { x: 13.4, z: 4.4, kind: 'maple', name: 'Maple Tree', scale: 1.05 },
+    { x: -13.4, z: 3.8, kind: 'oak', name: 'Oak Tree', scale: 1.1 },
   ];
 
-  for (const [tx, tz, scale, kind] of treeSpots) {
+  for (const spec of treeSpecs) {
+    const { x: tx, z: tz, kind, name, scale } = spec;
     const tree = new THREE.Group();
-    tree.position.set(tx, 0.12, tz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.38 * scale, 2.1 * scale, 7), flatMat(0x523620));
-    trunk.position.y = 1.05 * scale;
-    trunk.castShadow = true;
-    tree.add(trunk);
+    tree.position.set(tx, 0.1, tz);
 
-    if (kind === 'oak') {
+    if (kind === 'willow') {
+      // Gnarled olive-brown trunk + long drooping weeping willow vines
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * scale, 0.44 * scale, 2.0 * scale, 7), flatMat(0x5b4a32));
+      trunk.position.y = 1.0 * scale;
+      tree.add(trunk);
+      const top = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 * scale, 0), flatMat(0x6c8c3e));
+      top.position.y = 2.45 * scale;
+      top.scale.set(1.2, 0.72, 1.2);
+      tree.add(top);
+      for (let f = 0; f < 7; f++) {
+        const a = (f / 7) * Math.PI * 2;
+        const frond = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.06 * scale, 1.85 * scale, 5), flatMat(0x7d9e48));
+        frond.position.set(Math.cos(a) * 1.1 * scale, 1.45 * scale, Math.sin(a) * 1.1 * scale);
+        frond.rotation.z = Math.cos(a) * 0.16;
+        frond.rotation.x = -Math.sin(a) * 0.16;
+        tree.add(frond);
+      }
+    } else if (kind === 'maple') {
+      // Classic OSRS fiery orange-crimson autumn Maple
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.38 * scale, 2.1 * scale, 7), flatMat(0x5b3b22));
+      trunk.position.y = 1.05 * scale;
+      tree.add(trunk);
       for (const [ox, oy, oz, rad, col] of [
-        [0, 2.55, 0, 1.45, 0x2f6b24],
-        [0.72, 2.9, 0.35, 1.0, 0x3f7f2d],
-        [-0.65, 2.75, -0.3, 0.95, 0x377427],
+        [0, 2.55, 0, 1.42, 0xc2410c],
+        [0.72, 2.9, 0.35, 1.0, 0xea580c],
+        [-0.68, 2.75, -0.3, 0.95, 0xd97706],
       ]) {
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col));
         crown.position.set(ox * scale, oy * scale, oz * scale);
-        crown.castShadow = true;
         tree.add(crown);
       }
-    } else {
+    } else if (kind === 'yew') {
+      // Iconic thick gnarled Varrock Palace Yew with deep dark-emerald layered canopy
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * scale, 0.58 * scale, 2.3 * scale, 7), flatMat(0x3f2a1d));
+      trunk.position.y = 1.15 * scale;
+      tree.add(trunk);
       for (const [oy, rad, ht, col] of [
-        [2.05, 1.45, 1.9, 0x235220],
-        [3.15, 1.12, 1.75, 0x2e6427],
-        [4.1, 0.72, 1.45, 0x3b7730],
+        [2.3, 1.65, 1.55, 0x1b4322],
+        [3.2, 1.32, 1.45, 0x225429],
+        [4.05, 0.86, 1.25, 0x2b6632],
       ]) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 7), flatMat(col));
-        cone.position.y = oy * scale;
-        cone.castShadow = true;
-        tree.add(cone);
+        const layer = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 7), flatMat(col));
+        layer.position.y = oy * scale;
+        tree.add(layer);
+      }
+    } else if (kind === 'magic') {
+      // Iconic silvery-grey bark + mystical blue-teal foliage + orbiting golden sparkles!
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.48 * scale, 2.4 * scale, 7), flatMat(0x8e959e, { roughness: 0.7 }));
+      trunk.position.y = 1.2 * scale;
+      tree.add(trunk);
+      for (const [ox, oy, oz, rad, col] of [
+        [0, 2.85, 0, 1.48, 0x1f6e78],
+        [0.7, 3.2, 0.35, 1.02, 0x2a8a94],
+        [-0.65, 3.05, -0.35, 0.98, 0x1a5b66],
+      ]) {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col, { emissive: 0x0e4d57, emissiveIntensity: 0.3 }));
+        crown.position.set(ox * scale, oy * scale, oz * scale);
+        tree.add(crown);
+      }
+      for (let sp = 0; sp < 7; sp++) {
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.11, 0),
+          flatMat(sp % 2 === 0 ? 0xfef08a : 0x67e8f9, { emissive: sp % 2 === 0 ? 0xfacc15 : 0x38bdf8, emissiveIntensity: 1.6 })
+        );
+        tree.add(star);
+        magicSparkles.push({ mesh: star, angle: (sp / 7) * Math.PI * 2, radius: 1.65 * scale, baseY: 2.4 * scale, idx: sp });
+      }
+    } else if (kind === 'redwood') {
+      // Massive towering russet-red Redwood trunk with high dense evergreen crown
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * scale, 0.78 * scale, 4.2 * scale, 8), flatMat(0x7c2d12));
+      trunk.position.y = 2.1 * scale;
+      tree.add(trunk);
+      for (const [oy, rad, ht, col] of [
+        [3.9, 1.75, 1.7, 0x265928],
+        [4.95, 1.38, 1.6, 0x306e31],
+        [5.85, 0.88, 1.35, 0x3d823b],
+      ]) {
+        const tier = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 8), flatMat(col));
+        tier.position.y = oy * scale;
+        tree.add(tier);
+      }
+    } else {
+      // Classic sturdy Varrock Oak
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * scale, 0.44 * scale, 2.1 * scale, 7), flatMat(0x523620));
+      trunk.position.y = 1.05 * scale;
+      tree.add(trunk);
+      for (const [ox, oy, oz, rad, col] of [
+        [0, 2.55, 0, 1.48, 0x2f6b24],
+        [0.72, 2.9, 0.35, 1.02, 0x3f7f2d],
+        [-0.65, 2.75, -0.3, 0.96, 0x377427],
+      ]) {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col));
+        crown.position.set(ox * scale, oy * scale, oz * scale);
+        tree.add(crown);
       }
     }
+
+    tagInteractive(tree, { type: 'station', id: 'woodcut', name });
     animated.trees.push({ group: tree, phase: tx * 0.5 + tz * 0.4 });
     biomeGroup.add(tree);
   }
@@ -857,6 +930,15 @@ export function buildBiome(scene) {
       }
 
       for (const t of animated.trees) t.group.rotation.z = Math.sin(time * 0.9 + t.phase) * 0.022;
+      for (const sp of magicSparkles) {
+        const a = sp.angle + time * 1.1;
+        sp.mesh.position.set(
+          Math.cos(a) * sp.radius,
+          sp.baseY + Math.sin(time * 2.4 + sp.idx) * 0.65,
+          Math.sin(a) * sp.radius
+        );
+        sp.mesh.rotation.y = time * 2.5;
+      }
       for (const ff of animated.fireflies) {
         ff.mesh.position.x = ff.base.x + Math.sin(time * ff.speed + ff.phase) * 0.7;
         ff.mesh.position.y = ff.base.y + Math.cos(time * ff.speed * 1.4 + ff.phase) * 0.35;

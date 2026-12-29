@@ -201,6 +201,8 @@ function handleActionPulse(character, anim) {
     effects.spawnBurst(new THREE.Vector3(st.x + 0.55, 1.15, st.z + 0.15), 0xffb326, 8, 2.8);
   } else if (anim === 'mine') {
     effects.spawnBurst(new THREE.Vector3(st.x, 0.95, st.z), 0x38bdf8, 6, 2.2);
+  } else if (anim === 'chop') {
+    effects.spawnBurst(new THREE.Vector3(character.lookTarget.x, 1.05, character.lookTarget.z), 0xd4a373, 6, 2.3);
   } else if (anim === 'cast') {
     effects.spawnBurst(new THREE.Vector3(st.x, 2.55, st.z), 0xc084fc, 5, 1.7);
   } else if (anim === 'attack') {
