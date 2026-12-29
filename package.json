@@ -1,0 +1,19 @@
+{
+  "name": "opencode-runescape",
+  "version": "1.0.0",
+  "description": "Local, privacy-safe Old School RuneScape 3D visualizer for OpenCode agents",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "bridge": "node server/bridge.mjs",
+    "start": "npm run build && node server/bridge.mjs",
+    "test:events": "node server/send-test-events.mjs"
+  },
+  "dependencies": {
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

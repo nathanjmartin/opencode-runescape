@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+/**
+ * GielinorCode Localhost Telemetry Bridge
+ *
+ * - Strictly binds to 127.0.0.1 (never exposed to LAN/internet)
+ * - Strictly sanitizes incoming telemetry (metadata only; never stores prompts, code, or paths)
+ * - Auto-discovers agents from .opencode/agents/*.md, ~/.config/opencode/agents/*.md, and opencode.json(c)
+ * - Serves the built Three.js visualizer from dist/ and streams SSE updates on /events
+ */
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.GIELINOR_PORT || 4196);
+
+function getArg(flag) {
+  const idx = process.argv.indexOf(flag);
+  return idx !== -1 && process.argv[idx + 1] ? process.argv[idx + 1] : null;
+}
+
+const PROJECT_DIR = path.resolve(
+  getArg('--project') || process.env.OPENCODE_PROJECT_DIR || process.cwd()
+);
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+const DEFAULT_COLORS = ['#e67e22', '#38bdf8', '#a855f7', '#22c55e', '#f43f5e', '#eab308'];
+
+// Strip JSONC comments and trailing commas safely
+function parseJsonc(raw) {
+  const noBlock = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+  const noLine = noBlock.replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+  const noTrailing = noLine.replace(/,\s*([}\]])/g, '$1');
+  return JSON.parse(noTrailing);
+}
+
+// Lightweight YAML frontmatter parser for .opencode/agents/*.md
+function parseFrontmatter(md) {
+  const match = md.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return {};
+  const meta = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.+)$/);
+    if (!kv) continue;
+    const key = kv[1].trim();
+    let val = kv[2].trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (val === 'true') val = true;
+    else if (val === 'false') val = false;
+    meta[key] = val;
+  }
+  return meta;
+}
+
+function titleCase(id) {
+  return String(id)
+    .replace(/[-_/]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function scanMarkdownAgents(dir, map, prefix = '') {
+  if (!fs.existsSync(dir)) return;
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      scanMarkdownAgents(full, map, prefix ? `${prefix}/${entry.name}` : entry.name);
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      try {
+        const raw = fs.readFileSync(full, 'utf8');
+        const fm = parseFrontmatter(raw);
+        if (fm.disabled === true || fm.hidden === true) continue;
+        const baseId = entry.name.replace(/\.md$/, '');
+        const id = typeof fm.name === 'string' && fm.name ? fm.name : prefix ? `${prefix}/${baseId}` : baseId;
+        map.set(id, {
+          id,
+          name: titleCase(id),
+          mode: typeof fm.mode === 'string' ? fm.mode : 'primary',
+          color: typeof fm.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(fm.color) ? fm.color : undefined,
+          description: typeof fm.description === 'string' ? fm.description.slice(0, 140) : '',
+        });
+      } catch {
+        // ignore unreadable markdown
+      }
+    }
+  }
+}
+
+function scanConfigAgents(filePath, map) {
+  if (!fs.existsSync(filePath)) return;
+  try {
+    const cfg = parseJsonc(fs.readFileSync(filePath, 'utf8'));
+    const agentsObj = cfg.agents || cfg.agent;
+    if (!agentsObj || typeof agentsObj !== 'object') return;
+    for (const [id, def] of Object.entries(agentsObj)) {
+      if (!def || typeof def !== 'object') continue;
+      if (def.disabled === true || def.hidden === true) {
+        map.delete(id);
+        continue;
+      }
+      const prev = map.get(id) || { id, name: titleCase(id), mode: 'primary', description: '' };
+      map.set(id, {
+        ...prev,
+        mode: typeof def.mode === 'string' ? def.mode : prev.mode,
+        color: typeof def.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(def.color) ? def.color : prev.color,
+        description: typeof def.description === 'string' ? def.description.slice(0, 140) : prev.description,
+      });
+    }
+  } catch {
+    // ignore malformed config
+  }
+}
+
+function discoverConfiguredAgents() {
+  const globalDir = path.join(os.homedir(), '.config', 'opencode');
+  const map = new Map();
+
+  // Lowest to highest precedence: global -> project root -> project .opencode
+  scanConfigAgents(path.join(globalDir, 'opencode.json'), map);
+  scanConfigAgents(path.join(globalDir, 'opencode.jsonc'), map);
+  scanMarkdownAgents(path.join(globalDir, 'agents'), map);
+
+  scanConfigAgents(path.join(PROJECT_DIR, 'opencode.json'), map);
+  scanConfigAgents(path.join(PROJECT_DIR, 'opencode.jsonc'), map);
+  scanConfigAgents(path.join(PROJECT_DIR, '.opencode', 'opencode.json'), map);
+  scanConfigAgents(path.join(PROJECT_DIR, '.opencode', 'opencode.jsonc'), map);
+  scanMarkdownAgents(path.join(PROJECT_DIR, '.opencode', 'agents'), map);
+
+  // If no custom agents are configured, show just the single default Build agent
+  if (map.size === 0) {
+    map.set('build', {
+      id: 'build',
+      name: 'Build',
+      mode: 'primary',
+      color: '#e67e22',
+      description: 'Default OpenCode coding agent.',
+    });
+  }
+
+  return Array.from(map.values()).map((agent, i) => ({
+    ...agent,
+    color: agent.color || DEFAULT_COLORS[i % DEFAULT_COLORS.length],
+  }));
+}
+
+// Strict metadata-only sanitizer (never accepts prompts, code, args, or file paths)
+function sanitizeAgent(raw, idx = 0) {
+  const id = String(raw?.id || 'build').slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, '');
+  return {
+    id: id || 'build',
+    name: String(raw?.name || titleCase(id || 'build')).slice(0, 48),
+    mode: ['primary', 'subagent', 'all'].includes(raw?.mode) ? raw.mode : 'primary',
+    color:
+      typeof raw?.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)
+        ? raw.color
+        : DEFAULT_COLORS[idx % DEFAULT_COLORS.length],
+    description: typeof raw?.description === 'string' ? raw.description.slice(0, 140) : '',
+  };
+}
+
+function sanitizeEvent(raw) {
+  const type = String(raw?.type || 'agent.activity').slice(0, 40);
+  if (type === 'roster' && Array.isArray(raw.agents)) {
+    return {
+      type: 'roster',
+      agents: raw.agents.slice(0, 16).map((a, i) => sanitizeAgent(a, i)),
+      timestamp: Date.now(),
+    };
+  }
+  return {
+    type,
+    agentId: String(raw?.agentId || 'build').slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, ''),
+    status: ['idle', 'thinking', 'busy', 'permission', 'error'].includes(raw?.status)
+      ? raw.status
+      : 'busy',
+    tool: typeof raw?.tool === 'string' ? raw.tool.slice(0, 32).replace(/[^a-zA-Z0-9_.-]/g, '') : '',
+    ok: raw?.ok !== false,
+    timestamp: Date.now(),
+  };
+}
+
+// In-memory state
+let roster = discoverConfiguredAgents();
+const agentStates = new Map();
+const sseClients = new Set();
+
+function broadcast(payload) {
+  const data = `data: ${JSON.stringify(payload)}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(data);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}
+
+// Watch .opencode/agents if present so new agent markdown files appear live
+const projectAgentsDir = path.join(PROJECT_DIR, '.opencode', 'agents');
+if (fs.existsSync(projectAgentsDir)) {
+  try {
+    fs.watch(projectAgentsDir, () => {
+      roster = discoverConfiguredAgents();
+      broadcast({ type: 'roster', agents: roster, timestamp: Date.now() });
+    });
+  } catch {
+    // non-fatal on filesystems without fs.watch
+  }
+}
+
+function serveStatic(reqPath, res) {
+  if (!fs.existsSync(DIST_DIR)) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('GielinorCode bridge is running. Run "npm run build" or "npm run dev" to view the 3D UI.');
+    return;
+  }
+
+  const clean = reqPath === '/' ? '/index.html' : reqPath.split('?')[0];
+  const filePath = path.normalize(path.join(DIST_DIR, clean));
+  if (!filePath.startsWith(DIST_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  const target = fs.existsSync(filePath) && fs.statSync(filePath).isFile()
+    ? filePath
+    : path.join(DIST_DIR, 'index.html');
+  const ext = path.extname(target);
+  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  fs.createReadStream(target).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+
+  if (req.method === 'GET' && url.pathname === '/api/state') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(
+      JSON.stringify({
+        projectDir: path.basename(PROJECT_DIR),
+        agents: roster,
+        states: Object.fromEntries(agentStates),
+      })
+    );
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    });
+    res.write(`data: ${JSON.stringify({ type: 'roster', agents: roster })}\n\n`);
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/ingest') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 32_768) {
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      try {
+        const parsed = JSON.parse(body || '{}');
+        const evt = sanitizeEvent(parsed);
+        if (evt.type === 'roster' && evt.agents.length > 0) {
+          roster = evt.agents;
+        } else if (evt.agentId) {
+          agentStates.set(evt.agentId, {
+            status: evt.status,
+            tool: evt.tool,
+            ok: evt.ok,
+            timestamp: evt.timestamp,
+          });
+        }
+        broadcast(evt);
+        res.writeHead(202, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end('{"ok":false,"error":"invalid_json"}');
+      }
+    });
+    return;
+  }
+
+  if (req.method === 'GET') {
+    serveStatic(url.pathname, res);
+    return;
+  }
+
+  res.writeHead(404);
+  res.end('Not found');
+});
+
+// Periodic keepalive ping for SSE clients
+setInterval(() => {
+  broadcast({ type: 'ping', timestamp: Date.now() });
+}, 20_000).unref();
+
+server.listen(PORT, HOST, () => {
+  console.log(`[GielinorCode] Bridge running locally at http://${HOST}:${PORT}`);
+  console.log(`[GielinorCode] Scanning OpenCode config from: ${PROJECT_DIR}`);
+  console.log(`[GielinorCode] Discovered ${roster.length} agent(s): ${roster.map((a) => a.id).join(', ')}`);
+});

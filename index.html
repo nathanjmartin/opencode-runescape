@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GielinorCode — OpenCode RuneScape Agent Visualizer</title>
+    <meta
+      name="description"
+      content="Local 3D Old School RuneScape visualizer for OpenCode agents running with local models."
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D Viewport -->
+      <div id="viewport">
+        <canvas id="scene-canvas"></canvas>
+        <!-- Projected 2D overlays (yellow overhead text, nameplates, hitsplats, XP drops) -->
+        <div id="overlay-layer"></div>
+        <div id="xp-drop-layer"></div>
+      </div>
+
+      <!-- Top-Left Hover Action Hint (classic OSRS top-left text) -->
+      <div id="hover-hint" aria-live="polite"></div>
+
+      <!-- Top-Left Compact Status Pill -->
+      <header id="top-bar">
+        <div class="brand-stone">
+          <span class="brand-title">GielinorCode</span>
+          <span id="conn-badge" class="badge badge-demo">Demo Mode</span>
+        </div>
+        <div class="stat-stone" id="xp-total-box" title="Total session XP earned by your agents">
+          <span class="stat-label">TOTAL XP</span>
+          <span id="total-xp-value" class="stat-val">0</span>
+        </div>
+        <button id="toggle-panel-btn" class="stone-btn" title="Toggle Controls">Controls</button>
+      </header>
+
+      <!-- Top-Right OSRS Minimap + Compass -->
+      <aside id="minimap-wrap" aria-label="Biome minimap">
+        <button id="compass-btn" title="Reset camera north">N</button>
+        <div class="minimap-ring">
+          <canvas id="minimap-canvas" width="144" height="144"></canvas>
+        </div>
+        <div class="minimap-orbs">
+          <div class="orb" title="Active Agents">
+            <span class="orb-label">ACT</span>
+            <span id="orb-active">0</span>
+          </div>
+          <div class="orb" title="Total Configured Agents">
+            <span class="orb-label">AGT</span>
+            <span id="orb-total">0</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Bottom-Left Classic OSRS Chatbox / Event Log -->
+      <section id="chatbox" aria-label="Agent activity log">
+        <div class="chatbox-header">
+          <span>Activity Log</span>
+          <span class="chatbox-hint">Right-click any agent or station to Examine</span>
+        </div>
+        <div id="chat-lines"></div>
+      </section>
+
+      <!-- Right Side Stone Panel (Roster, Mode, Simulator) -->
+      <aside id="control-panel" class="stone-panel">
+        <div class="panel-section">
+          <div class="section-title">Configured Agents</div>
+          <div id="agent-list" class="agent-list"></div>
+        </div>
+
+        <div class="panel-section" id="sim-section">
+          <div class="section-title">
+            <span>Roster &amp; Demo Controls</span>
+            <label class="inline-toggle">
+              <input type="checkbox" id="auto-sim-toggle" checked />
+              <span>Auto</span>
+            </label>
+          </div>
+          <div class="preset-row">
+            <button class="stone-btn small" data-preset="single">1 Agent (Default)</button>
+            <button class="stone-btn small" data-preset="duo">2 Agents</button>
+            <button class="stone-btn small active" data-preset="squad">3-Agent Squad</button>
+          </div>
+          <div class="action-grid">
+            <button class="stone-btn small" data-sim-action="edit">Smith (Edit)</button>
+            <button class="stone-btn small" data-sim-action="grep">Mine (Grep)</button>
+            <button class="stone-btn small" data-sim-action="thinking">Altar (Think)</button>
+            <button class="stone-btn small" data-sim-action="bash">Spar (Bash)</button>
+            <button class="stone-btn small" data-sim-action="permission">Permission</button>
+            <button class="stone-btn small" data-sim-action="idle">Go Idle</button>
+          </div>
+        </div>
+
+        <div class="panel-section legend-section">
+          <div class="section-title">Biome Stations</div>
+          <ul class="legend-list">
+            <li><span class="dot" style="background:#f97316"></span>Anvil — Edit / Write</li>
+            <li><span class="dot" style="background:#38bdf8"></span>Ore Rocks — Read / Grep</li>
+            <li><span class="dot" style="background:#a855f7"></span>Rune Altar — Thinking</li>
+            <li><span class="dot" style="background:#ef4444"></span>Combat Dummy — Bash / Tests</li>
+            <li><span class="dot" style="background:#22c55e"></span>Pond &amp; Fire — Idle</li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- OSRS Right-Click Context Menu -->
+      <div id="context-menu" class="hidden" role="menu"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

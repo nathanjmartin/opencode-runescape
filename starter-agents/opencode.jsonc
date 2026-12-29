@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Set your default primary agent (switches with Tab in OpenCode)
+  "default_agent": "developer",
+  // Point this to where you copied plugins/opencode-v2 (or drop it directly in ~/.config/opencode/plugins/gielinorcode/)
+  "plugins": [
+    "./.opencode/plugins/gielinorcode"
+  ]
+}
