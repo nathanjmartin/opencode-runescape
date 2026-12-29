@@ -1,7 +1,7 @@
 {
   "name": "opencode-runescape",
   "version": "1.0.0",
-  "description": "Local, privacy-safe Old School RuneScape 3D visualizer for OpenCode agents",
+  "description": "Local, privacy-safe Old School RuneScape 3D visualizer for OpenCode and Google Antigravity (agy) agents",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
     "start": "npm run build && node server/bridge.mjs",
     "work": "node scripts/work.mjs",
     "setup": "node scripts/install.mjs",
+    "setup:agy": "node scripts/install.mjs --agy",
+    "setup:all": "node scripts/install.mjs --all",
     "test:events": "node server/send-test-events.mjs"
   },
   "dependencies": {

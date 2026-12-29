@@ -134,9 +134,28 @@ function scanConfigAgents(filePath, map) {
   }
 }
 
+const AGY_FLAG = process.argv.includes('--agy');
+let usedDefaultBuildFallback = false;
+
+function hasAgyHookInstalled() {
+  try {
+    const globalHooks = path.join(os.homedir(), '.gemini', 'config', 'hooks.json');
+    const localHooks = path.join(PROJECT_DIR, '.agents', 'hooks.json');
+    for (const file of [globalHooks, localHooks]) {
+      if (!fs.existsSync(file)) continue;
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object' && parsed.gielinorcode) return true;
+    }
+  } catch {
+    // ignore malformed hooks.json
+  }
+  return false;
+}
+
 function discoverConfiguredAgents() {
   const globalDir = path.join(os.homedir(), '.config', 'opencode');
   const map = new Map();
+  usedDefaultBuildFallback = false;
 
   // Lowest to highest precedence: global -> project root -> project .opencode (V1 agent/ + V2 agents/)
   scanConfigAgents(path.join(globalDir, 'opencode.json'), map);
@@ -151,14 +170,33 @@ function discoverConfiguredAgents() {
   scanMarkdownAgents(path.join(PROJECT_DIR, '.opencode', 'agent'), map);
   scanMarkdownAgents(path.join(PROJECT_DIR, '.opencode', 'agents'), map);
 
-  // If no custom agents are configured, show just the single default Build agent
+  // If --agy is passed (or Antigravity hooks are installed), include Antigravity when no custom agents exist
   if (map.size === 0) {
-    map.set('build', {
-      id: 'build',
-      name: 'Build',
+    if (AGY_FLAG || hasAgyHookInstalled()) {
+      map.set('antigravity', {
+        id: 'antigravity',
+        name: 'Antigravity',
+        mode: 'primary',
+        color: '#38bdf8',
+        description: 'Google Antigravity agent (agy CLI / App / IDE).',
+      });
+    } else {
+      usedDefaultBuildFallback = true;
+      map.set('build', {
+        id: 'build',
+        name: 'Build',
+        mode: 'primary',
+        color: '#e67e22',
+        description: 'Default OpenCode coding agent.',
+      });
+    }
+  } else if (AGY_FLAG && !map.has('antigravity')) {
+    map.set('antigravity', {
+      id: 'antigravity',
+      name: 'Antigravity',
       mode: 'primary',
-      color: '#e67e22',
-      description: 'Default OpenCode coding agent.',
+      color: '#38bdf8',
+      description: 'Google Antigravity agent (agy CLI / App / IDE).',
     });
   }
 
@@ -173,13 +211,13 @@ function sanitizeAgent(raw, idx = 0) {
   const id = String(raw?.id || 'build').slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, '');
   return {
     id: id || 'build',
-    name: String(raw?.name || titleCase(id || 'build')).slice(0, 48),
+    name: String(raw?.name || titleCase(id || 'build')).slice(0, 48).replace(/[^a-zA-Z0-9 _.-]/g, ''),
     mode: ['primary', 'subagent', 'all'].includes(raw?.mode) ? raw.mode : 'primary',
     color:
       typeof raw?.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)
         ? raw.color
         : DEFAULT_COLORS[idx % DEFAULT_COLORS.length],
-    description: typeof raw?.description === 'string' ? raw.description.slice(0, 140) : '',
+    description: typeof raw?.description === 'string' ? raw.description.replace(/[\r\n]+/g, ' ').slice(0, 140) : '',
   };
 }
 
@@ -192,7 +230,7 @@ function sanitizeEvent(raw) {
       timestamp: Date.now(),
     };
   }
-  return {
+  const evt = {
     type,
     agentId: String(raw?.agentId || 'build').slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, ''),
     status: ['idle', 'thinking', 'busy', 'permission', 'error'].includes(raw?.status)
@@ -202,6 +240,19 @@ function sanitizeEvent(raw) {
     ok: raw?.ok !== false,
     timestamp: Date.now(),
   };
+  if (typeof raw?.source === 'string' && ['opencode', 'antigravity'].includes(raw.source)) {
+    evt.source = raw.source;
+  }
+  if (typeof raw?.agentName === 'string' && raw.agentName.trim()) {
+    evt.agentName = raw.agentName.trim().slice(0, 48).replace(/[^a-zA-Z0-9 _.-]/g, '');
+  }
+  if (typeof raw?.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)) {
+    evt.color = raw.color;
+  }
+  if (typeof raw?.description === 'string' && raw.description.trim()) {
+    evt.description = raw.description.replace(/[\r\n]+/g, ' ').slice(0, 100);
+  }
+  return evt;
 }
 
 // In-memory state
@@ -382,8 +433,32 @@ const server = http.createServer((req, res) => {
         const parsed = JSON.parse(body || '{}');
         const evt = sanitizeEvent(parsed);
         if (evt.type === 'roster' && evt.agents.length > 0) {
+          usedDefaultBuildFallback = false;
           roster = evt.agents;
         } else if (evt.agentId) {
+          if (!roster.some((a) => a.id === evt.agentId)) {
+            const liveAgent = sanitizeAgent(
+              {
+                id: evt.agentId,
+                name: evt.agentName || titleCase(evt.agentId),
+                mode: evt.agentId.startsWith('agy-sub-') ? 'subagent' : 'primary',
+                color: evt.color,
+                description:
+                  evt.description ||
+                  (evt.source === 'antigravity'
+                    ? 'Google Antigravity agent (agy CLI / App / IDE).'
+                    : 'Active coding agent.'),
+              },
+              roster.length
+            );
+            if (usedDefaultBuildFallback && agentStates.size === 0 && evt.source === 'antigravity') {
+              usedDefaultBuildFallback = false;
+              roster = [liveAgent];
+            } else if (roster.length < 16) {
+              roster = [...roster, liveAgent];
+            }
+            broadcast({ type: 'roster', agents: roster, timestamp: evt.timestamp });
+          }
           agentStates.set(evt.agentId, {
             status: evt.status,
             tool: evt.tool,

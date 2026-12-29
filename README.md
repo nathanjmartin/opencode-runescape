@@ -1,72 +1,83 @@
-# GielinorCode — Local 3D Varrock Square Visualizer & SWE Agent Kit for OpenCode
+# GielinorCode — Local 3D Varrock Square Visualizer for OpenCode & Antigravity (`agy`)
 
-Watch your configured OpenCode agents work in a flat-shaded **Old School RuneScape Varrock Square** clearing — completely offline and privacy-safe for local-model security workflows — and bootstrap a disciplined 4-agent SWE & Security loop with one command.
+Watch your **OpenCode** and **Google Antigravity (`agy` CLI / App / IDE)** agents work in a RuneLite 117 HD-styled **Old School RuneScape Varrock Square** clearing — 100% local, offline, and privacy-safe for security workflows.
 
-- **Dynamic roster:** If you only have OpenCode's single default agent (`build`), only **1 character** spawns. Install the 4-agent SWE squad (`developer`, `tester`, `reviewer`, `threat-modeler`), and all 4 appear with role-appropriate gear and trimmed skillcapes matching their configured hex `color`.
-- **100% local & sanitized:** Binds strictly to `127.0.0.1:4196`, uses zero external CDNs, and only transmits metadata (`agentId`, `status`, `tool`, `ok`). Prompts, source code, file paths, and command outputs never leave OpenCode.
+- **Dynamic roster & live subagents:** If you only have one agent configured, only **1 hero** spawns. Install the 4-agent OpenCode SWE squad (`developer`, `tester`, `reviewer`, `threat-modeler`) or run **`agy` with spawned subagents**, and every active hero appears in Varrock Square with role-appropriate gear, trimmed skillcapes, and **Varrock Messenger Owl** handoffs.
+- **100% local & sanitized:** Binds strictly to `127.0.0.1:4196`, uses zero external CDNs, and only transmits metadata (`agentId`, `status`, `tool`, `ok`). Prompts, source code, tool arguments, file paths, and command outputs never leave OpenCode or Antigravity.
 
 ---
 
 ## Varrock Square Activity Mapping
 
-| OpenCode State / Tool | Varrock Landmark & Activity |
+| Agent State / Tool (OpenCode & Antigravity) | Varrock Landmark & Activity |
 | --- | --- |
-| `idle` | Gathering at **Varrock Square Fountain** or fishing at **Varrock Canal Dock** |
-| Thinking / LLM inference | Channeling at **Aubury's Rune Circle** |
-| `read`, `grep`, `glob` | Mining Runite & Adamant ore at **Varrock East Mine** |
-| `edit`, `write`, `apply_patch` | Smithing at **Horvik's Smithy & Anvil** (+Smithing XP) |
-| `bash` / tests / sanitizers | Sparring the **Varrock Guard Dummies** (hitsplats on pass/fail) |
-| Permission prompt (`ask`) | Waving with yellow overhead `"Awaiting your approval!"` |
+| `idle` / `Stop` | AFK **Woodcutting** (Oak, Willow, Maple, Yew, Magic, Redwood), **Fishing** at Varrock Canal, or **Sleeping at Home** in individual hero cottages (`Zzz...`) |
+| Thinking / `PreInvocation` | Channeling at **Aubury's Rune Circle** (+Runecrafting XP) |
+| `read`, `view_file`, `grep`, `glob`, `search_web`, `find_by_name` | Mining Runite & Adamant ore at **Varrock East Mine** (+Mining XP) |
+| `edit`, `edit_file`, `write`, `write_file`, `replace_file_content`, `apply_patch` | Smithing at **Horvik's Smithy & Anvil** (+Smithing XP) |
+| `bash`, `run_command`, tests / sanitizers | Fighting the **Dark Wizard Bug Boss (lvl-72)** at the SE Combat Arena (hitsplats + golden OSRS loot beam on win!) |
+| `invoke_subagent` / subagent handoff | Summoning at Aubury's Circle + **Flying Varrock Messenger Owl** to the spawned subagent |
+| Permission prompt / `ask_question` | Waving by the **Varrock Square Bonfire** with `"Awaiting your approval!"` + tab-back chime & title flash |
 
 ---
 
-## One-Step Setup (Plugin + 4-Agent Squad + Language Skills)
+## Setup
 
 ```bash
 git clone https://github.com/nathanjmartin/opencode-runescape.git
 cd opencode-runescape
 npm install
 npm run build
-npm run setup
 ```
 
-`npm run setup` (`scripts/install.mjs`) automatically:
-1. Detects whether you run **OpenCode V1 or V2** (`opencode --version`).
-2. Installs the matching GielinorCode telemetry plugin into `~/.config/opencode/`.
-3. Installs the **4-Agent SWE & Security Squad** globally (without overwriting any existing agents you customized):
-   - **`developer`** (`mode: primary`, orange skillcape) — Generalist engineer (Python, C, Bash, etc.) that implements minimal changes, coordinates `@tester` and `@reviewer`, and updates docs once green.
-   - **`tester`** (`mode: subagent`, green d'hide ranger) — Adversarial QA locked to editing **test files only** (`tests/**`, `*_test.*`, `test_*`) and running test/linter/sanitizer commands (`pytest`, `ctest`, `asan`, `shellcheck`).
-   - **`reviewer`** (`mode: subagent`, Rune knight armor) — Strictly read-only combined **Code Reviewer + Security Auditor** (`edit` and web tools denied; runs a 2-pass correctness + security audit).
-   - **`threat-modeler`** (`mode: all`, mystic wizard robes) — Read-only STRIDE security architect you `Tab` into before large/risky changes.
-4. Installs 3 global **Language Skills** (`~/.config/opencode/skills/`) so one `developer` agent loads focused checklists on demand instead of splitting into per-language agents:
-   - **`c-safety`** — memory/bounds safety, integer overflow guards, `-fsanitize=address,undefined`
-   - **`python-dev`** — safe `subprocess` list args, path validation, `pytest`, no `pickle`/`eval`
-   - **`bash-hardening`** — `set -euo pipefail`, strict quoting, `mktemp` cleanup traps, `shellcheck`
+Then run whichever setup matches your workflow:
 
-> Want **only** the visualizer plugin without adding new agents? Run `node scripts/install.mjs --plugin-only`.
-> Want to drop the reusable `AGENTS.md` template into a work repo? Run `node scripts/install.mjs --init-project /path/to/your/repo`.
+| Command | What it installs |
+| --- | --- |
+| `npm run setup:all` | **Both** OpenCode (V1/V2 plugin + 4-agent SWE squad + 3 language skills) **and** Google Antigravity (`agy` / App / IDE) lifecycle hooks |
+| `npm run setup:agy` | **Antigravity only** — safely merges `"gielinorcode"` into `~/.gemini/config/hooks.json` and copies `hook.mjs` to `~/.gemini/config/gielinorcode/hook.mjs` |
+| `npm run setup` | **OpenCode only** — auto-detects V1/V2, installs plugin + 4 agents + 3 skills |
+| `node scripts/install.mjs --agy-workspace /path/to/repo` | Project-only Antigravity hooks inside `<repo>/.agents/hooks.json` |
+| `node scripts/install.mjs --plugin-only` | OpenCode telemetry plugin only (keeps only your existing/default agent) |
+| `node scripts/install.mjs --init-project /path/to/repo` | Drops the starter `AGENTS.md` template into a work repository |
+
+### Google Antigravity (`agy` CLI, App & IDE) Notes
+- Uses native Antigravity **Lifecycle Hooks** (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`) in `~/.gemini/config/hooks.json` (which works across `agy` CLI, Antigravity App, and Antigravity IDE automatically).
+- Always **fail-open** (`350ms` localhost timeout, exits `0` with `{}` stdout) so `agy` is never blocked or slowed down when Varrock Square isn't running.
+- Run `/hooks` inside `agy` to confirm `gielinorcode` is loaded.
+- Main conversations appear as **Antigravity** (arcane mystic robes, cyan cape); each spawned subagent gets a distinct non-reversible short ID (`Agy Sub XXXX`) and its own hero in Varrock Square.
+
+### OpenCode 4-Agent SWE & Security Squad
+`npm run setup` (and `setup:all`) installs 4 agents globally without overwriting your existing agents:
+- **`developer`** (`mode: primary`, orange skillcape) — Generalist engineer (Python, C, Bash, etc.) that implements minimal changes, coordinates `@tester` and `@reviewer`, and updates docs once green.
+- **`tester`** (`mode: subagent`, green d'hide ranger) — Adversarial QA locked to editing **test files only** and running test/linter/sanitizer commands (`pytest`, `ctest`, `asan`, `shellcheck`).
+- **`reviewer`** (`mode: subagent`, Rune knight armor) — Strictly read-only combined **Code Reviewer + Security Auditor**.
+- **`threat-modeler`** (`mode: all`, mystic wizard robes) — Read-only STRIDE security architect.
+- Plus 3 global **Language Skills** (`c-safety`, `python-dev`, `bash-hardening`) in `~/.config/opencode/skills/`.
 
 ---
 
-## Launch Varrock Square (Side Monitor or Alt-Tab Companion Window)
+## Launch Varrock Square
 
 ```bash
-node server/bridge.mjs --project /path/to/your/work-project
+# Builds if needed, starts the 127.0.0.1:4196 bridge, and opens Varrock Square
+npm run work -- --project /path/to/your/work-project
+
+# Or launch focused on Antigravity (even without any OpenCode config)
+npm run work -- --agy
 ```
-Open `http://127.0.0.1:4196` in your browser—or launch it as a clean borderless companion window you can `Alt+Tab` / `Cmd+Tab` right into after prompting `opencode`:
+
+For a borderless RuneLite-style companion window you can `Alt+Tab` / `Cmd+Tab` into alongside `opencode` or `agy`:
 ```bash
-# Chrome / Edge / Brave standalone window (no browser tabs or URL bar)
 google-chrome --app=http://127.0.0.1:4196
 ```
 
-### Camera, Follow-Cam & 117 HD Lighting Shortcuts
-- **Click any agent card (or press `1`–`4` / `Tab`)**: Lock **Follow-Cam** smoothly onto that hero while still letting you drag to orbit around them.
-- **`A` / Auto-Follow button**: Automatically glides the camera to whichever agent just became active in OpenCode.
-- **`Space` / Atmosphere button**: Cycle **Golden Hour**, **Midday Sun**, and **Varrock Dusk** (glowing Tudor windows, flickering torches, and lantern pools).
+### Controls & Features
+- **`1`–`4` / Click agent card / `Tab`**: Lock third-person **Follow-Cam** onto a hero.
+- **`A` / Auto-Follow**: Glide automatically to whichever agent just became active.
+- **`W` / Weather**: Cycle **Clear**, **Snow** (with melted bonfire ring), and **Rain**.
+- **`Space` / Atmosphere**: Cycle **Golden Hour**, **Midday Sun**, **Varrock Dusk**, and **Real Clock Sync**.
+- **`M` / Sound & `B` / Music**: Toggle procedural OSRS sound effects and the 3-track medieval synthesizer (*Varrock Dawn*, *Bonfire Tavern*, *Dark Wizard's Keep*).
+- **`SKILLS` & `QUEST` tabs**: Inspect Squad + per-agent OSRS 1–99 skill levels (persisted locally to `~/.local/share/gielinorcode/stats.json`) and track SWE Quest Loop progress.
+- **Right-click any hero or landmark**: Classic OSRS `Follow` / `Inspect Skills` / `Examine` context menu.
 - **`Esc` or Compass `N`**: Return to full Varrock Square overview.
-- **Right-click any agent or landmark**: Classic OSRS `Follow` / `Examine` context menu.
-
-Inside `opencode`:
-- Press **`Tab`** to switch between primary agents (`developer`, `threat-modeler`, `build`, `plan`).
-- Type **`@tester`** or **`@reviewer`** to invoke subagents directly (or let `developer` spawn them).
-- To test live SSE events without OpenCode running, run `npm run test:events` in a second terminal while the bridge is up.

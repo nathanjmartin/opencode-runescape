@@ -165,7 +165,7 @@ setInterval(() => {
     if (document.title !== BASE_TITLE) document.title = BASE_TITLE;
     return;
   }
-  document.title = document.title.startsWith('⚠️') ? '🔔 Tab Back to OpenCode!' : '⚠️ Approval Needed — Varrock';
+  document.title = document.title.startsWith('⚠️') ? '🔔 Tab Back to Terminal!' : '⚠️ Approval Needed — Varrock';
 }, 900);
 
 function resolveAtmosphere(index) {
@@ -356,8 +356,8 @@ function triggerApprovalNotification(agentName, tool) {
   sfx.playApprovalAlert();
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
     try {
-      new Notification(`OpenCode Approval Needed (${agentName})`, {
-        body: `Tab back to approve ${tool || 'action'} in OpenCode.`,
+      new Notification(`Agent Approval Needed (${agentName})`, {
+        body: `Tab back to approve ${tool || 'action'} in your terminal.`,
       });
     } catch {
       // ignore notification errors

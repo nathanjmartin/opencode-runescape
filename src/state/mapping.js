@@ -126,7 +126,7 @@ export const STATIONS = {
 export function mapToolToActivity(toolName = '', status = 'busy') {
   const tool = String(toolName || '').toLowerCase();
 
-  if (status === 'permission') {
+  if (status === 'permission' || tool.includes('ask_question')) {
     return {
       station: 'campfire',
       anim: 'permission',
@@ -176,13 +176,14 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
       skill: 'Runecrafting',
       xp: 35,
       label: "Aubury's Rune Circle",
-      chat: 'Channeling local model...',
+      chat: 'Channeling model...',
     };
   }
 
   if (
     tool.includes('edit') ||
     tool.includes('write') ||
+    tool.includes('replace') ||
     tool.includes('patch') ||
     tool.includes('create') ||
     tool.includes('format')
@@ -201,6 +202,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
     tool.includes('bash') ||
     tool.includes('shell') ||
     tool.includes('exec') ||
+    tool.includes('command') ||
     tool.includes('test') ||
     tool.includes('run')
   ) {
@@ -216,9 +218,11 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
 
   if (
     tool.includes('read') ||
+    tool.includes('view') ||
     tool.includes('grep') ||
     tool.includes('glob') ||
     tool.includes('search') ||
+    tool.includes('browse') ||
     tool.includes('list') ||
     tool.includes('find')
   ) {
@@ -232,7 +236,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
     };
   }
 
-  if (tool.includes('subagent') || tool.includes('task')) {
+  if (tool.includes('subagent') || tool.includes('swarm') || tool.includes('task')) {
     return {
       station: 'altar',
       anim: 'cast',
@@ -254,7 +258,15 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
 }
 
 export function inferArchetype(agent) {
-  const hay = `${agent.id || ''} ${agent.name || ''} ${agent.description || ''}`.toLowerCase();
+  const id = String(agent.id || '').toLowerCase();
+  if (id === 'antigravity' || id === 'agy') {
+    return 'wizard';
+  }
+  if (id.startsWith('agy-sub-')) {
+    const hex = parseInt(id.slice(8, 12), 16) || 0;
+    return ['ranger', 'knight', 'smith', 'wizard'][hex % 4];
+  }
+  const hay = `${id} ${agent.name || ''} ${agent.description || ''}`.toLowerCase();
   if (hay.includes('sec') || hay.includes('audit') || hay.includes('review') || hay.includes('vuln')) {
     return 'knight';
   }
