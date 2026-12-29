@@ -107,19 +107,19 @@ export const STATIONS = {
   },
   campfire: {
     id: 'campfire',
-    name: 'Varrock Square Fountain',
-    skill: 'Agility',
-    color: '#eab308',
+    name: 'Varrock Square Bonfire',
+    skill: 'Firemaking',
+    color: '#f97316',
     x: 0,
     z: 1.6,
     standOffsets: [
-      { x: -2.1, z: 1.2 },
-      { x: 2.1, z: 1.2 },
-      { x: 0, z: 2.45 },
-      { x: -2.0, z: -1.1 },
-      { x: 2.0, z: -1.1 },
+      { x: -2.25, z: 1.25 },
+      { x: 2.25, z: 1.25 },
+      { x: 0, z: 2.55 },
+      { x: -2.1, z: -1.15 },
+      { x: 2.1, z: -1.15 },
     ],
-    examine: 'The iconic Varrock Square Fountain — idle agents gather here between prompts.',
+    examine: 'A roaring Varrock Square Bonfire — warm light, crackling logs, and peak Firemaking vibes.',
   },
 };
 

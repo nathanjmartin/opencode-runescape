@@ -162,7 +162,10 @@ export function buildBiome(scene) {
     altarBeam: null,
     altarLight: null,
     waterMats: [],
-    fountainDrops: [],
+    bonfireFlames: [],
+    bonfireEmbers: [],
+    bonfireSmoke: [],
+    bonfireLight: null,
     bobber: null,
     dummyGroup: null,
     dummyWobble: 0,
@@ -402,58 +405,143 @@ export function buildBiome(scene) {
   }
   biomeGroup.add(palace);
 
-  // --- 3. Station: Iconic Varrock Square Fountain (Idle Centerpiece) ---
-  const fountain = new THREE.Group();
-  fountain.position.set(STATIONS.campfire.x, 0.02, STATIONS.campfire.z);
+  // --- 3. Station: Grand Varrock Square Bonfire (Centerpiece) ---
+  const bonfire = new THREE.Group();
+  bonfire.position.set(STATIONS.campfire.x, 0.02, STATIONS.campfire.z);
 
-  // Octagonal stepped limestone rim
-  const rimOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.52, 8), stoneMat);
-  rimOuter.position.y = 0.26;
-  fountain.add(rimOuter);
-  const rimInner = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.54, 8), darkStoneMat);
-  rimInner.position.y = 0.27;
-  fountain.add(rimInner);
+  // Low octagonal cobblestone hearth base + rugged ring of firepit boulders
+  const hearthBase = new THREE.Mesh(new THREE.CylinderGeometry(1.92, 2.12, 0.28, 10), stoneMat);
+  hearthBase.position.y = 0.14;
+  hearthBase.receiveShadow = true;
+  bonfire.add(hearthBase);
 
-  // Sparkling animated GLSL water inside fountain
-  const fWaterMat = createWaterMaterial();
-  const fWaterGeo = new THREE.CircleGeometry(1.4, 16);
-  fWaterGeo.rotateX(-Math.PI / 2);
-  const fWater = new THREE.Mesh(fWaterGeo, fWaterMat);
-  fWater.position.y = 0.56;
-  fountain.add(fWater);
-  animated.waterMats.push(fWaterMat);
-
-  // Tiered central stone pedestal & upper bowl
-  const fPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 1.45, 8), stoneMat);
-  fPedestal.position.y = 0.95;
-  fountain.add(fPedestal);
-  const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.32, 0.34, 8), stoneMat);
-  fBowl.position.y = 1.62;
-  fountain.add(fBowl);
-  const fSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.72, 8), darkStoneMat);
-  fSpire.position.y = 2.05;
-  fountain.add(fSpire);
-
-  // Animated water arcs / droplets splashing from the top spire
-  for (let d = 0; d < 12; d++) {
-    const drop = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.09, 0),
-      flatMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 0.65, transparent: true, opacity: 0.85 })
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 1.66 + (i % 2) * 0.08;
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.32 + (i % 3) * 0.05, 0),
+      i % 2 === 0 ? stoneMat : darkStoneMat
     );
-    fountain.add(drop);
-    animated.fountainDrops.push({ mesh: drop, angle: (d / 12) * Math.PI * 2, phase: (d % 3) * 0.33 });
+    rock.position.set(Math.cos(a) * r, 0.34, Math.sin(a) * r);
+    rock.scale.set(1.1, 0.72, 1.0);
+    rock.rotation.set(i * 0.4, a, i * 0.2);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    bonfire.add(rock);
   }
 
-  // Varrock Square stone benches facing the fountain
-  for (const [bx, bz, ry] of [[-2.4, 1.2, 0.5], [2.4, 1.2, -0.5]]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.48), stoneMat);
-    bench.position.set(bx, 0.18, bz);
+  // Dark ash pit + glowing molten ember bed
+  const ashBed = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.54, 0.24, 12), flatMat(0x211a17, { roughness: 0.98 }));
+  ashBed.position.y = 0.22;
+  bonfire.add(ashBed);
+
+  const emberBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.25, 0.16, 12),
+    flatMat(0xff5a00, { emissive: 0xff4500, emissiveIntensity: 1.85, roughness: 0.7 })
+  );
+  emberBed.position.y = 0.34;
+  bonfire.add(emberBed);
+
+  // Stacked timber pyre: criss-cross base logs + tall angled teepee logs
+  const charredLogMat = flatMat(0x4a2c17, { roughness: 0.92 });
+  const barkLogMat = flatMat(0x5e3a20, { roughness: 0.9 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.25, 6), i % 2 === 0 ? charredLogMat : barkLogMat);
+    log.position.set(Math.cos(a + Math.PI / 2) * 0.14, 0.46 + (i % 2) * 0.14, Math.sin(a + Math.PI / 2) * 0.14);
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = a;
+    log.castShadow = true;
+    bonfire.add(log);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    const teepee = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.95, 6), i % 2 === 0 ? barkLogMat : charredLogMat);
+    teepee.position.set(Math.cos(a) * 0.56, 0.98, Math.sin(a) * 0.56);
+    teepee.rotation.order = 'YXZ';
+    teepee.rotation.y = -a + Math.PI / 2;
+    teepee.rotation.x = 0.54;
+    teepee.castShadow = true;
+    bonfire.add(teepee);
+  }
+
+  // Multi-layered roaring flame tongues (crimson-orange outer, amber mid, bright gold core)
+  const flameSpecs = [
+    { x: 0, z: 0, r: 0.68, h: 2.35, y: 1.55, col: 0xff6200, em: 0xff4500, spd: 8.5, ph: 0.0 },
+    { x: 0, z: 0, r: 0.42, h: 1.85, y: 1.45, col: 0xfef08a, em: 0xfacc15, spd: 11.2, ph: 1.1 },
+    { x: 0.44, z: 0.22, r: 0.42, h: 1.62, y: 1.25, col: 0xf97316, em: 0xea580c, spd: 9.6, ph: 2.0 },
+    { x: -0.46, z: 0.18, r: 0.4, h: 1.55, y: 1.22, col: 0xf97316, em: 0xea580c, spd: 10.4, ph: 3.2 },
+    { x: 0.18, z: -0.46, r: 0.4, h: 1.58, y: 1.24, col: 0xf59e0b, em: 0xd97706, spd: 9.1, ph: 4.1 },
+    { x: -0.24, z: -0.42, r: 0.36, h: 1.44, y: 1.18, col: 0xfb923c, em: 0xea580c, spd: 10.8, ph: 5.0 },
+    { x: 0.28, z: 0.44, r: 0.34, h: 1.38, y: 1.14, col: 0xfacc15, em: 0xf59e0b, spd: 12.0, ph: 0.7 },
+    { x: -0.34, z: 0.36, r: 0.32, h: 1.32, y: 1.12, col: 0xfbbf24, em: 0xf59e0b, spd: 11.5, ph: 2.7 },
+  ];
+  for (const fs of flameSpecs) {
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(fs.r, fs.h, 5),
+      flatMat(fs.col, { emissive: fs.em, emissiveIntensity: 1.85, roughness: 0.4 })
+    );
+    flame.position.set(fs.x, fs.y, fs.z);
+    bonfire.add(flame);
+    animated.bonfireFlames.push({ mesh: flame, baseY: fs.y, baseX: fs.x, baseZ: fs.z, spd: fs.spd, ph: fs.ph });
+  }
+
+  // Rising glowing ember sparks spiraling up from the bonfire
+  for (let e = 0; e < 16; e++) {
+    const ember = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.075, 0),
+      new THREE.MeshBasicMaterial({ color: e % 3 === 0 ? 0xfef08a : 0xff7b1a })
+    );
+    bonfire.add(ember);
+    animated.bonfireEmbers.push({
+      mesh: ember,
+      angle: (e / 16) * Math.PI * 2,
+      radius: 0.25 + (e % 4) * 0.22,
+      phase: e / 16,
+      speed: 0.42 + (e % 3) * 0.14,
+    });
+  }
+
+  // Soft rising bonfire smoke wisps
+  for (let s = 0; s < 5; s++) {
+    const wisp = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.32, 0),
+      flatMat(0xd6d3d1, { transparent: true, opacity: 0.32, roughness: 1 })
+    );
+    bonfire.add(wisp);
+    animated.bonfireSmoke.push({ mesh: wisp, offset: s * 0.2 });
+  }
+
+  // Warm roaring bonfire point light + big additive 117 HD bloom halo
+  const bonfireLight = new THREE.PointLight(0xff7722, 4.4, 15);
+  bonfireLight.position.set(0, 2.0, 0);
+  bonfire.add(bonfireLight);
+  animated.bonfireLight = bonfireLight;
+
+  const bonfireHalo = createGlowSprite(0xff8c2b, 6.2, 0.85);
+  bonfireHalo.position.set(0, 1.8, 0);
+  bonfire.add(bonfireHalo);
+  animated.glowSprites.push(bonfireHalo);
+
+  // Cozy timber-and-stone benches + spare stacked firewood facing the bonfire
+  for (const [bx, bz, ry] of [[-2.55, 1.25, 0.52], [2.55, 1.25, -0.52]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.38, 0.52), timberMat);
+    bench.position.set(bx, 0.22, bz);
     bench.rotation.y = ry;
-    fountain.add(bench);
+    bench.castShadow = true;
+    bench.receiveShadow = true;
+    bonfire.add(bench);
+  }
+  for (let w = 0; w < 3; w++) {
+    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.95, 6), barkLogMat);
+    spare.position.set(-2.35 + (w === 2 ? 0.11 : w * 0.22), 0.14 + (w === 2 ? 0.17 : 0), -1.2);
+    spare.rotation.z = Math.PI / 2;
+    spare.rotation.y = 0.4;
+    bonfire.add(spare);
   }
 
-  tagInteractive(fountain, { type: 'station', id: 'campfire', name: STATIONS.campfire.name });
-  biomeGroup.add(fountain);
+  tagInteractive(bonfire, { type: 'station', id: 'campfire', name: STATIONS.campfire.name });
+  biomeGroup.add(bonfire);
 
   // --- 4. Station: Horvik's Varrock Smithy & Anvil (Edit / Write) ---
   const smithy = new THREE.Group();
@@ -1065,6 +1153,9 @@ export function buildBiome(scene) {
     update(time, dt) {
       const flicker = Math.sin(time * 13) * 0.18 + Math.cos(time * 21) * 0.12;
       animated.forgeLight.intensity = (2.8 + flicker * 1.2) * lightBoost;
+      if (animated.bonfireLight) {
+        animated.bonfireLight.intensity = (4.2 + flicker * 1.8) * lightBoost;
+      }
       for (const tl of animated.torchLights) {
         tl.intensity = (1.65 + flicker * 0.65) * lightBoost;
       }
@@ -1078,12 +1169,30 @@ export function buildBiome(scene) {
         b.mesh.rotation.x = Math.sin(time * 2.4 + b.phase) * 0.08;
       }
 
-      // Fountain splashing arcs
-      for (const fd of animated.fountainDrops) {
-        const cyc = (time * 1.1 + fd.phase) % 1;
-        const r = 0.18 + cyc * 1.05;
-        const y = 2.45 + cyc * 0.55 - cyc * cyc * 2.35;
-        fd.mesh.position.set(Math.cos(fd.angle + time * 0.25) * r, Math.max(0.58, y), Math.sin(fd.angle + time * 0.25) * r);
+      // Roaring bonfire flames, rising embers & gentle smoke
+      for (const bf of animated.bonfireFlames) {
+        const wave = Math.sin(time * bf.spd + bf.ph);
+        const wave2 = Math.cos(time * (bf.spd * 0.7) + bf.ph * 1.7);
+        bf.mesh.scale.set(0.88 + wave * 0.18, 0.86 + Math.abs(wave) * 0.38, 0.88 - wave * 0.14);
+        bf.mesh.position.set(bf.baseX + wave2 * 0.08, bf.baseY + Math.abs(wave) * 0.14, bf.baseZ + wave * 0.07);
+        bf.mesh.rotation.y = time * 1.6 + bf.ph;
+      }
+      for (const be of animated.bonfireEmbers) {
+        const cyc = (time * be.speed + be.phase) % 1;
+        const spiral = be.angle + time * 1.15 + cyc * 2.2;
+        const r = be.radius * (0.65 + cyc * 0.9);
+        be.mesh.position.set(Math.cos(spiral) * r, 0.85 + cyc * 3.85, Math.sin(spiral) * r);
+        be.mesh.scale.setScalar(Math.max(0.15, (1 - cyc) * 1.25));
+      }
+      for (const bs of animated.bonfireSmoke) {
+        const cyc = (time * 0.34 + bs.offset) % 1;
+        bs.mesh.position.set(
+          Math.sin(time * 1.1 + bs.offset * 6) * 0.35 + cyc * 0.45,
+          2.6 + cyc * 3.1,
+          Math.cos(time * 0.9 + bs.offset * 5) * 0.28
+        );
+        bs.mesh.scale.setScalar(0.55 + cyc * 1.55);
+        bs.mesh.material.opacity = (1 - cyc) * 0.28;
       }
 
       for (const sp of animated.smokePuffs) {

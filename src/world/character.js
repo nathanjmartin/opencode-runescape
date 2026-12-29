@@ -67,7 +67,7 @@ export class AgentCharacter {
       status: 'idle',
       station: 'campfire',
       anim: 'idle',
-      label: 'Idle at Fountain',
+      label: 'Warming by Bonfire',
       chat: '',
       chatUntil: 0,
       tool: '',
