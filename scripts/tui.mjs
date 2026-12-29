@@ -57,6 +57,8 @@ const HIDE_CUR = '\x1b[?25l';
 const SHOW_CUR = '\x1b[?25h';
 const ALT_ON = '\x1b[?1049h';
 const ALT_OFF = '\x1b[?1049l';
+const WRAP_OFF = '\x1b[?7l';
+const WRAP_ON = '\x1b[?7h';
 const SYNC_ON = '\x1b[?2026h';
 const SYNC_OFF = '\x1b[?2026l';
 
@@ -120,16 +122,16 @@ function truncateAnsi(s, width) {
   return out + RESET;
 }
 
-// --- Skills & XP ---
+// --- Skills & XP --- (strictly single-column ASCII icons so no terminal wraps rows)
 const SKILL_DEFS = [
-  { id: 'Smithing', icon: '⚒', rgb: [249, 115, 22] },
-  { id: 'Mining', icon: '◆', rgb: [56, 189, 248] },
-  { id: 'Runecrafting', icon: '✦', rgb: [168, 85, 247] },
-  { id: 'Defence', icon: '⚔', rgb: [239, 68, 68] },
-  { id: 'Woodcutting', icon: '▲', rgb: [132, 204, 22] },
-  { id: 'Fishing', icon: '≈', rgb: [34, 197, 94] },
-  { id: 'Firemaking', icon: '♨', rgb: [251, 146, 60] },
-  { id: 'Construction', icon: '⌂', rgb: [234, 179, 8] },
+  { id: 'Smithing', icon: '#', rgb: [249, 115, 22] },
+  { id: 'Mining', icon: '*', rgb: [56, 189, 248] },
+  { id: 'Runecrafting', icon: '+', rgb: [168, 85, 247] },
+  { id: 'Defence', icon: 'X', rgb: [239, 68, 68] },
+  { id: 'Woodcutting', icon: '^', rgb: [132, 204, 22] },
+  { id: 'Fishing', icon: '~', rgb: [34, 197, 94] },
+  { id: 'Firemaking', icon: '!', rgb: [251, 146, 60] },
+  { id: 'Construction', icon: 'H', rgb: [234, 179, 8] },
 ];
 const xpToLvl = (xp) => Math.min(99, 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 24)));
 const emptySkillMap = () => Object.fromEntries(SKILL_DEFS.map((s) => [s.id, 0]));
@@ -308,7 +310,7 @@ function spawnBoss(failing = false, forceNew = false) {
     boss.def = BOSS_CATALOG[boss.bIdx];
     boss.spot = BOSS_SPAWN_SPOTS[boss.sIdx];
     boss.hp = 100;
-    pushLog(`⚔ ${boss.def.name} (lvl-${boss.def.level}) spawned at ${boss.spot.name}!`, [248, 113, 113]);
+    pushLog(`[BOSS] ${boss.def.name} (lvl-${boss.def.level}) spawned at ${boss.spot.name}!`, [248, 113, 113]);
   }
   boss.active = true;
   boss.failing = failing;
@@ -322,17 +324,17 @@ function handleAgentEvent(evt) {
     const prev = contextPct;
     contextPct = Math.max(0, Math.min(100, Math.round(evt.contextPct)));
     if (prev >= 55 && contextPct <= 30) {
-      pushLog(`✨ Context compacted (${prev}% → ${contextPct}%)! Scroll stack cleared!`, [250, 204, 21]);
+      pushLog(`* Context compacted (${prev}% -> ${contextPct}%)! Scroll stack cleared!`, [250, 204, 21]);
       floatingTexts.push({
         x: ACTIVE_LAYOUT.contextDesk.x,
         z: ACTIVE_LAYOUT.contextDesk.z,
-        text: '✨ Compacted!',
+        text: '* Compacted!',
         rgb: [250, 204, 21],
         ttl: 2.2,
         maxTtl: 2.2,
       });
     } else if (prev < 80 && contextPct >= 80) {
-      pushLog(`📜 Context at ${contextPct}% — scroll stack overflowing! Run /compact`, [248, 113, 113]);
+      pushLog(`[CTX] Context at ${contextPct}% -- scroll stack overflowing! Run /compact`, [248, 113, 113]);
     }
   }
 
@@ -394,11 +396,11 @@ function handleAgentEvent(evt) {
       boss.lootTimer = 3.6;
       boss.lootSpot = boss.spot;
       completedLoops += 1;
-      pushLog(`★ ${ag.name} slayed ${boss.def.name}! Loot: ${boss.def.loot}`, [250, 204, 21]);
+      pushLog(`* ${ag.name} slayed ${boss.def.name}! Loot: ${boss.def.loot}`, [250, 204, 21]);
       floatingTexts.push({
         x: boss.spot.x,
         z: boss.spot.z,
-        text: '★ LOOT!',
+        text: '* LOOT!',
         rgb: [250, 204, 21],
         ttl: 2.4,
         maxTtl: 2.4,
@@ -424,14 +426,14 @@ function handleAgentEvent(evt) {
       maxTtl: 1.3,
     });
     if (ag.level > prevLvl || leveled) {
-      pushLog(`★ ${ag.name} leveled ${act.skill} to ${xpToLvl(getAgentSkillMap(ag.id)[act.skill] || 0)}!`, [250, 204, 21]);
+      pushLog(`* ${ag.name} leveled ${act.skill} to ${xpToLvl(getAgentSkillMap(ag.id)[act.skill] || 0)}!`, [250, 204, 21]);
     }
   }
 
   if (evt.status === 'permission') {
-    pushLog(`❗ ${ag.name} is awaiting your approval in terminal!`, [250, 204, 21]);
+    pushLog(`[!] ${ag.name} is awaiting your approval in terminal!`, [250, 204, 21]);
   } else if (evt.status !== 'idle') {
-    pushLog(`${ag.name} → ${act.label}`, ag.rgb);
+    pushLog(`${ag.name} -> ${act.label}`, ag.rgb);
   }
 }
 
@@ -453,7 +455,7 @@ function selectCity(nextIdx, silent = false) {
     ag.tz = dest.z;
   }
   if (!silent) {
-    pushLog(`✨ Teleported to ${curCity.name} (${curCity.subtitle})!`, [56, 189, 248]);
+    pushLog(`* Teleported to ${curCity.name} (${curCity.subtitle})!`, [56, 189, 248]);
   }
 }
 
@@ -584,9 +586,9 @@ function buildTerrainCache(W, H, city, weather) {
         else if (onRoad) col = checker ? plazaA : plazaB;
       }
 
-      // Snow overlay with warm melted ring around the bonfire!
+      // Warm radial bonfire glow on nearby ground + snow/rain shading!
+      const dFire = Math.hypot(wx - firePos.x, wz - firePos.z);
       if (weather === 'snow' && !isWater) {
-        const dFire = Math.hypot(wx - firePos.x, wz - firePos.z);
         if (dFire > 3.6) {
           const blend = Math.min(0.84, (dFire - 3.6) * 0.28);
           col = mixRgb(col, snow, blend);
@@ -594,105 +596,113 @@ function buildTerrainCache(W, H, city, weather) {
       } else if (weather === 'rain' && !isWater) {
         col = shadeRgb(col, 0.84);
       }
+      if (!isWater && dFire < 5.2) {
+        const glow = Math.max(0, 1 - dFire / 5.2) * 0.34;
+        col = mixRgb(col, intToRgb(city.fireMid), glow);
+      }
 
       setPx(buf, W, H, px, py, col);
     }
   }
 
-  // Stamp Monumental City Architecture onto terrain cache!
-  const wRect = (wx, wz, ww, wd, rgb) => {
+  // Stamp Monumental City Architecture onto terrain cache (with soft 2.5D drop shadow)!
+  const wRect = (wx, wz, ww, wd, rgb, shadow = false) => {
     const [x0, y0] = worldToPx(wx - ww / 2, wz - wd / 2, W, H);
     const [x1, y1] = worldToPx(wx + ww / 2, wz + wd / 2, W, H);
-    fillRect(buf, W, H, x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0), rgb);
+    const rw = Math.max(2, x1 - x0);
+    const rh = Math.max(2, y1 - y0);
+    if (shadow) fillRect(buf, W, H, x0 + 1, y0 + 1, rw, rh, [18, 22, 16]);
+    fillRect(buf, W, H, x0, y0, rw, rh, rgb);
   };
-  const wDisc = (wx, wz, wr, rgb) => {
+  const wDisc = (wx, wz, wr, rgb, shadow = false) => {
     const [cx, cy] = worldToPx(wx, wz, W, H);
     const pr = Math.max(1.5, (wr / (WORLD_MAX_X - WORLD_MIN_X)) * W);
+    if (shadow) fillDisc(buf, W, H, cx + 1, cy + 1, pr, [18, 22, 16]);
     fillDisc(buf, W, H, cx, cy, pr, rgb);
   };
 
   if (cid === 'varrock') {
     // North Varrock Palace curtain walls + central keep + twin turrets + red roof + banners!
-    wRect(0, -12.6, 24.0, 2.2, stone);
-    wRect(0, -13.6, 7.2, 3.0, darkStone);
+    wRect(0, -12.6, 24.0, 2.2, stone, true);
+    wRect(0, -13.6, 7.2, 3.0, darkStone, true);
     wRect(0, -13.6, 5.4, 2.0, roof);
-    wDisc(-3.6, -12.1, 1.8, stone);
+    wDisc(-3.6, -12.1, 1.8, stone, true);
     wDisc(-3.6, -12.1, 1.1, roof);
-    wDisc(3.6, -12.1, 1.8, stone);
+    wDisc(3.6, -12.1, 1.8, stone, true);
     wDisc(3.6, -12.1, 1.1, roof);
     wRect(-3.6, -10.8, 1.0, 0.9, banner);
     wRect(3.6, -10.8, 1.0, 0.9, banner);
     // Rose planters & market stall
     for (const [rx, rz] of [[-4, -0.7], [4, -0.7], [-4, 3.8], [4, 3.8]]) {
-      wRect(rx, rz, 1.1, 1.1, stone);
+      wRect(rx, rz, 1.1, 1.1, stone, true);
       wRect(rx, rz, 0.55, 0.55, [225, 29, 72]);
     }
-    wRect(-2.2, 7.6, 2.4, 1.2, [185, 28, 28]);
+    wRect(-2.2, 7.6, 2.4, 1.2, [185, 28, 28], true);
   } else if (cid === 'lumbridge') {
     // West Lumbridge Castle Keep facing East + twin gatehouse towers + SW Church
-    wRect(-13.2, -1.2, 3.6, 15.0, stone);
+    wRect(-13.2, -1.2, 3.6, 15.0, stone, true);
     wRect(-13.4, -1.2, 3.2, 6.4, roof);
-    wDisc(-11.0, -4.8, 1.8, stone);
+    wDisc(-11.0, -4.8, 1.8, stone, true);
     wDisc(-11.0, -4.8, 1.1, roof);
-    wDisc(-11.0, 2.4, 1.8, stone);
+    wDisc(-11.0, 2.4, 1.8, stone, true);
     wDisc(-11.0, 2.4, 1.1, roof);
     wRect(-9.5, -4.8, 0.8, 1.1, banner);
     wRect(-9.5, 2.4, 0.8, 1.1, banner);
     // SW Church
-    wRect(-8.4, 9.6, 4.4, 5.2, stone);
+    wRect(-8.4, 9.6, 4.4, 5.2, stone, true);
     wRect(-8.4, 9.6, 3.2, 3.8, roof);
   } else if (cid === 'kourend') {
     // Central 4-turret Kourend Castle Island + 5 House Banners + SW Shayzien War Tent
-    wRect(0, -1.6, 7.4, 6.6, stone);
+    wRect(0, -1.6, 7.4, 6.6, stone, true);
     wRect(0, -2.0, 4.8, 3.8, roof);
     for (const [tx, tz] of [[-3.4, -4.6], [3.4, -4.6], [-3.4, 1.4], [3.4, 1.4]]) {
-      wDisc(tx, tz, 1.35, darkStone);
+      wDisc(tx, tz, 1.35, darkStone, true);
       wDisc(tx, tz, 0.8, roof);
     }
     for (const [hx, col] of [[-2.0, [124, 58, 237]], [-1.0, [34, 197, 94]], [0, [249, 115, 22]], [1.0, [6, 182, 212]], [2.0, [220, 38, 38]]]) {
       wRect(hx, 1.7, 0.75, 0.75, col);
     }
-    wRect(-11.2, 7.4, 2.8, 2.6, [185, 28, 28]);
+    wRect(-11.2, 7.4, 2.8, 2.6, [185, 28, 28], true);
   } else if (cid === 'prifddinas') {
     // Central Tower of Voices Hexagonal Crystal Spire + 6 Outer Crystal Pillars
-    wDisc(0, -0.4, 2.4, stone);
+    wDisc(0, -0.4, 2.4, stone, true);
     wDisc(0, -0.4, 1.5, [103, 232, 249]);
     wDisc(0, -0.4, 0.75, [254, 240, 138]);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-      wDisc(Math.cos(a) * 10.2, Math.sin(a) * 10.2, 1.0, [45, 212, 191]);
+      wDisc(Math.cos(a) * 10.2, Math.sin(a) * 10.2, 1.0, [45, 212, 191], true);
       wDisc(Math.cos(a) * 10.2, Math.sin(a) * 10.2, 0.45, [224, 242, 254]);
     }
   } else if (cid === 'morytania') {
     // NW Crag Gothic Vampire Cathedral + Crimson Windows + SE Barrows Mounds
-    wRect(-9.6, -9.4, 6.8, 5.6, darkStone);
+    wRect(-9.6, -9.4, 6.8, 5.6, darkStone, true);
     wRect(-9.6, -9.4, 4.8, 3.6, roof);
     wRect(-9.6, -6.7, 1.6, 0.7, [239, 68, 68]);
-    wDisc(4.8, 9.6, 2.0, [44, 56, 40]);
-    wDisc(8.8, 9.2, 1.7, [44, 56, 40]);
+    wDisc(4.8, 9.6, 2.0, [44, 56, 40], true);
+    wDisc(8.8, 9.2, 1.7, [44, 56, 40], true);
     for (const [gx, gz] of [[3.2, 7.4], [6.6, 8.2], [-4.4, -3.6]]) {
-      wRect(gx, gz, 0.8, 0.8, [92, 88, 102]);
+      wRect(gx, gz, 0.8, 0.8, [92, 88, 102], true);
     }
   }
 
   // Stamp Hero Cottages (4 color-coded houses!)
   const cottageColors = [[230, 126, 34], [34, 197, 94], [56, 189, 248], [168, 85, 247]];
   ACTIVE_LAYOUT.cottages.forEach((cot, idx) => {
-    wRect(cot.x, cot.z, 3.2, 2.8, stone);
+    wRect(cot.x, cot.z, 3.2, 2.8, stone, true);
     wRect(cot.x, cot.z, 2.6, 2.1, roof);
     wRect(cot.door.x * 0.35 + cot.x * 0.65, cot.door.z * 0.35 + cot.z * 0.65, 1.0, 0.9, cottageColors[idx % 4]);
   });
 
   // Stamp Stations (Smithy, Mine, Altar, Arena, Pond Dock, Trees)
-  wRect(STATIONS.anvil.x, STATIONS.anvil.z, 3.4, 2.6, roof);
+  wRect(STATIONS.anvil.x, STATIONS.anvil.z, 3.4, 2.6, roof, true);
   wRect(STATIONS.anvil.x - 0.8, STATIONS.anvil.z - 0.5, 1.0, 0.9, intToRgb(city.fireOuter));
   wRect(STATIONS.anvil.x + 0.6, STATIONS.anvil.z + 0.2, 0.9, 0.8, [95, 105, 120]);
 
-  wDisc(STATIONS.mine.x, STATIONS.mine.z, 1.7, [92, 97, 108]);
+  wDisc(STATIONS.mine.x, STATIONS.mine.z, 1.7, [92, 97, 108], true);
   wDisc(STATIONS.mine.x - 0.6, STATIONS.mine.z - 0.4, 0.6, [56, 189, 248]);
   wDisc(STATIONS.mine.x + 0.8, STATIONS.mine.z + 0.3, 0.55, [34, 197, 94]);
 
-  wDisc(STATIONS.altar.x, STATIONS.altar.z, 2.1, stone);
+  wDisc(STATIONS.altar.x, STATIONS.altar.z, 2.1, stone, true);
   wDisc(STATIONS.altar.x, STATIONS.altar.z, 1.1, intToRgb(city.altar));
 
   wDisc(STATIONS.combat.x, STATIONS.combat.z, 1.9, [182, 149, 98]);
@@ -701,7 +711,7 @@ function buildTerrainCache(W, H, city, weather) {
 
   const treeColors = [[27, 67, 34], [31, 110, 120], [108, 140, 62], [194, 65, 12]];
   ACTIVE_LAYOUT.treeCenters.forEach(([tx, tz], i) => {
-    wDisc(tx, tz, 1.65, treeColors[i % treeColors.length]);
+    wDisc(tx, tz, 1.65, treeColors[i % treeColors.length], true);
     wDisc(tx - 0.35, tz - 0.35, 0.85, shadeRgb(treeColors[i % treeColors.length], 1.28));
   });
 
@@ -889,15 +899,15 @@ function renderFrame(t) {
     }
   };
 
-  // Hero nametags + live icons
+  // Hero nametags + live single-cell ASCII icons (zero terminal wrap risk)
   const iconMap = {
-    smith: '⚒', mine: '◆', cast: '✦', attack: '⚔', chop: '▲', fish: '≈', sleep: 'zZ', permission: '!', idle: '·',
+    smith: '#', mine: '*', cast: '+', attack: 'X', chop: '^', fish: '~', sleep: 'zZ', permission: '!', idle: '.',
   };
   for (const ag of agList) {
     const [px, py] = worldToPx(ag.x, ag.z, W, H);
     const charRow = Math.floor(py / 2);
     const isSel = selectedAgentIdx >= 0 && agList[selectedAgentIdx]?.id === ag.id;
-    const icon = iconMap[ag.anim] || '·';
+    const icon = iconMap[ag.anim] || '.';
     const tag = `${isSel ? '>' : ''}${ag.shortName} ${icon}`;
     const tagRow = charRow + 2 < mapRows ? charRow + 2 : Math.max(0, charRow - 2);
     stampLabel(px, tagRow, tag, isSel ? [255, 255, 0] : ag.rgb, isSel ? [58, 44, 22] : [20, 17, 13]);
@@ -982,14 +992,14 @@ function renderFrame(t) {
 
     if (sidebarTab === 'roster') {
       sideLines.push(rowLine(` ${gold}CITY:${cream} ${curCity.name}`));
-      sideLines.push(rowLine(` ${muted} ${curCity.subtitle}`));
+      sideLines.push(rowLine(` ${muted} ${curCity.subtitle.replace(/·/g, '-')}`));
       sideLines.push(rowLine(`${muted}${'─'.repeat(sw)}`));
       sideLines.push(rowLine(` ${gold}HEROES (${agList.length})${muted}  [1-4 / Tab]`));
       agList.forEach((ag, i) => {
         const sel = selectedAgentIdx === i;
-        const dot = fg(...ag.rgb) + '●';
+        const dot = fg(...ag.rgb) + '*';
         const nm = sel ? `${BOLD}${gold}${ag.name}` : `${cream}${ag.name}`;
-        sideLines.push(rowLine(` ${sel ? gold + '▸' : ' '}${dot} ${nm} ${muted}L${ag.level}`));
+        sideLines.push(rowLine(` ${sel ? gold + '>' : ' '}${dot} ${nm} ${muted}L${ag.level}`));
         sideLines.push(rowLine(`    ${muted}${ag.label.slice(0, sw - 5)}`));
       });
       sideLines.push(rowLine(`${muted}${'─'.repeat(sw)}`));
@@ -999,7 +1009,7 @@ function renderFrame(t) {
       sideLines.push(rowLine(` ${ctxCol}[${'█'.repeat(fillC)}${'░'.repeat(12 - fillC)}]${contextPct >= 80 ? ' /compact!' : ''}`));
       if (boss.active) {
         sideLines.push(rowLine(`${muted}${'─'.repeat(sw)}`));
-        sideLines.push(rowLine(` ${fg(248, 113, 113)}⚔ BOSS: ${boss.def.name.slice(0, Math.max(8, sw - 10))}`));
+        sideLines.push(rowLine(` ${fg(248, 113, 113)}[BOSS] ${boss.def.name.slice(0, Math.max(8, sw - 10))}`));
         const hpSuffix = ` (${boss.hp}%)`;
         const maxSpot = Math.max(8, sw - 5 - hpSuffix.length);
         sideLines.push(rowLine(`   ${muted}@ ${boss.spot.name.slice(0, maxSpot)}${hpSuffix}`));
@@ -1009,7 +1019,7 @@ function renderFrame(t) {
       const map = selAg ? getAgentSkillMap(selAg.id) : squadSkills;
       const owner = selAg ? `${selAg.name}'s Skills` : 'Squad Skills (All)';
       sideLines.push(rowLine(` ${BOLD}${gold}${owner}`));
-      sideLines.push(rowLine(` ${muted}1-4 Hero · 0 Squad`));
+      sideLines.push(rowLine(` ${muted}1-4 Hero | 0 Squad`));
       sideLines.push(rowLine(`${muted}${'─'.repeat(sw)}`));
       let totalLvl = 0;
       let totalXp = 0;
@@ -1031,16 +1041,16 @@ function renderFrame(t) {
     while (sideLines.length < mapRows) sideLines.push(rowLine(''));
   }
 
-  // 9. Header + Chat Log + Hotkey Footer
+  // 9. Header + Chat Log + Hotkey Footer (100% single-cell glyphs — zero line wrap!)
   const totalXpAll = Object.values(squadSkills).reduce((a, b) => a + b, 0);
   const statusPill = demoMode
     ? `${bg(120, 53, 15)}${fg(254, 240, 138)} DEMO `
     : connected
-      ? `${bg(20, 83, 45)}${fg(134, 239, 172)} ● LIVE :${PORT} `
-      : `${bg(127, 29, 29)}${fg(254, 202, 202)} ○ CONNECTING `;
+      ? `${bg(20, 83, 45)}${fg(134, 239, 172)} LIVE :${PORT} `
+      : `${bg(127, 29, 29)}${fg(254, 202, 202)} CONNECTING `;
   const ctxHeaderCol = contextPct >= 80 ? fg(248, 113, 113) : contextPct >= 60 ? fg(250, 204, 21) : fg(134, 239, 172);
   const header = `${bg(42, 34, 24)}${padAnsi(
-    ` ${BOLD}${fg(250, 204, 21)}⚔ GIELINORCODE${RESET}${bg(42, 34, 24)} │ ${fg(125, 211, 252)}${curCity.name}${RESET}${bg(42, 34, 24)} │ ${fg(214, 198, 165)}${weather.toUpperCase()}${RESET}${bg(42, 34, 24)} │ ${ctxHeaderCol}CTX ${contextPct}%${RESET}${bg(42, 34, 24)} │ ${fg(250, 204, 21)}XP ${totalXpAll}${RESET}${bg(42, 34, 24)} │ ${statusPill}${RESET}${bg(42, 34, 24)}`,
+    ` ${BOLD}${fg(250, 204, 21)}GIELINORCODE${RESET}${bg(42, 34, 24)} │ ${fg(125, 211, 252)}${curCity.name}${RESET}${bg(42, 34, 24)} │ ${fg(214, 198, 165)}${weather.toUpperCase()}${RESET}${bg(42, 34, 24)} │ ${ctxHeaderCol}CTX ${contextPct}%${RESET}${bg(42, 34, 24)} │ ${fg(250, 204, 21)}XP ${totalXpAll}${RESET}${bg(42, 34, 24)} │ ${statusPill}${RESET}${bg(42, 34, 24)}`,
     cols
   )}${RESET}`;
 
@@ -1069,7 +1079,7 @@ function renderFrame(t) {
   }
   lines.push(...logOut, footer);
 
-  return lines.join('\r\n');
+  return { lines, cols, rows };
 }
 
 // --- Physics, Idle AI & Demo Simulation Loop ---
@@ -1256,7 +1266,7 @@ function cleanupAndExit(code = 0) {
     if (process.stdin.isTTY) {
       try { process.stdin.setRawMode(false); } catch {}
     }
-    process.stdout.write(`${SHOW_CUR}${RESET}${ALT_OFF}`);
+    process.stdout.write(`${WRAP_ON}${SHOW_CUR}${RESET}${ALT_OFF}`);
   }
   process.exit(code);
 }
@@ -1276,7 +1286,7 @@ function setupInput() {
     } else if (key.toLowerCase() === 'w') {
       weatherIdx = (weatherIdx + 1) % WEATHERS.length;
       terrainCacheKey = '';
-      pushLog(`☁ Weather set to ${WEATHERS[weatherIdx].toUpperCase()}`, [125, 211, 252]);
+      pushLog(`* Weather set to ${WEATHERS[weatherIdx].toUpperCase()}`, [125, 211, 252]);
     } else if (key.toLowerCase() === 's') {
       sidebarTab = sidebarTab === 'roster' ? 'skills' : 'roster';
       showSidebar = true;
@@ -1293,7 +1303,7 @@ function setupInput() {
           { id: 'designer', name: 'Designer', mode: 'all', color: '#a855f7' },
         ]);
       }
-      pushLog(demoMode ? '▶ Demo mode ON — simulating SWE squad!' : '■ Demo mode OFF — live bridge events only.', [250, 204, 21]);
+      pushLog(demoMode ? '> Demo mode ON -- simulating SWE squad!' : '# Demo mode OFF -- live bridge events only.', [250, 204, 21]);
     } else if (key.toLowerCase() === 'b') {
       spawnBoss(false, true);
     } else if (key.toLowerCase() === 'x') {
@@ -1311,6 +1321,33 @@ function setupInput() {
   });
 }
 
+// --- Zero-Flicker Row-Diff Renderer (Explicit Cursor Positioning, No Line-Wrap Scroll!) ---
+let prevFrameLines = [];
+let prevFrameSize = '';
+
+function flushFrameDiff({ lines, cols, rows }) {
+  const sizeKey = `${cols}x${rows}`;
+  const fullRedraw = sizeKey !== prevFrameSize || prevFrameLines.length !== lines.length;
+  let out = '';
+
+  if (fullRedraw) {
+    out += '\x1b[2J';
+    prevFrameLines = [];
+    prevFrameSize = sizeKey;
+  }
+
+  for (let r = 0; r < lines.length; r++) {
+    if (fullRedraw || lines[r] !== prevFrameLines[r]) {
+      out += `\x1b[${r + 1};1H${lines[r]}`;
+      prevFrameLines[r] = lines[r];
+    }
+  }
+
+  if (out) {
+    process.stdout.write(`${SYNC_ON}${out}${SYNC_OFF}`);
+  }
+}
+
 // --- Entrypoint ---
 async function main() {
   if (SNAPSHOT) {
@@ -1325,7 +1362,8 @@ async function main() {
     handleAgentEvent({ type: 'agent.activity', agentId: 'reviewer', status: 'busy', tool: 'grep', ok: true });
     handleAgentEvent({ type: 'agent.activity', agentId: 'designer', status: 'thinking', tool: '', ok: true });
     for (const ag of getAgentList()) { ag.x = ag.tx; ag.z = ag.tz; }
-    process.stdout.write(renderFrame(2.4) + '\n');
+    const snap = renderFrame(2.4);
+    process.stdout.write(snap.lines.join('\r\n') + '\n');
     process.exit(0);
   }
 
@@ -1335,8 +1373,12 @@ async function main() {
     cleanupAndExit(1);
     console.error(err);
   });
+  process.stdout.on('resize', () => {
+    prevFrameSize = '';
+    terrainCacheKey = '';
+  });
 
-  process.stdout.write(`${ALT_ON}${HIDE_CUR}`);
+  process.stdout.write(`${ALT_ON}${HIDE_CUR}${WRAP_OFF}\x1b[2J`);
   setupInput();
 
   const initial = await ensureBridgeRunning();
@@ -1348,7 +1390,7 @@ async function main() {
         handleAgentEvent({ type: 'agent.activity', agentId: aid, ...st });
       }
     }
-    pushLog(`Connected to GielinorCode bridge (${initial.projectDir || 'local'}) — ${getAgentList().length} agent(s).`, [74, 222, 128]);
+    pushLog(`Connected to GielinorCode bridge (${initial.projectDir || 'local'}) -- ${getAgentList().length} agent(s).`, [74, 222, 128]);
   } else {
     setRoster([
       { id: 'developer', name: 'Developer', mode: 'primary', color: '#e67e22' },
@@ -1356,14 +1398,14 @@ async function main() {
       { id: 'reviewer', name: 'Reviewer', mode: 'subagent', color: '#38bdf8' },
       { id: 'designer', name: 'Designer', mode: 'all', color: '#a855f7' },
     ]);
-    pushLog('Bridge starting locally — press D for demo or run OpenCode / agy!', [250, 204, 21]);
+    pushLog('Bridge starting locally -- press D for demo or run OpenCode / agy!', [250, 204, 21]);
   }
 
   await loadInitialStats();
   connectSse();
 
   if (demoMode) {
-    pushLog('▶ Demo mode active — press D to toggle.', [250, 204, 21]);
+    pushLog('> Demo mode active -- press D to toggle.', [250, 204, 21]);
   }
 
   let lastTs = Date.now();
@@ -1373,9 +1415,8 @@ async function main() {
     const dt = Math.min(0.25, (now - lastTs) / 1000);
     lastTs = now;
     stepWorld(dt);
-    const frame = renderFrame((now - startTs) / 1000);
-    process.stdout.write(`${SYNC_ON}\x1b[H${frame}${SYNC_OFF}`);
-  }, 85);
+    flushFrameDiff(renderFrame((now - startTs) / 1000));
+  }, 125);
 }
 
 main();
