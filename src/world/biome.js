@@ -70,25 +70,91 @@ function createWaterMaterial() {
   });
 }
 
+function createGlowSprite(colorHex, size = 1.6, opacity = 0.65) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  const col = new THREE.Color(colorHex);
+  const r = Math.round(col.r * 255), gr = Math.round(col.g * 255), b = Math.round(col.b * 255);
+  g.addColorStop(0, `rgba(255,255,240,${opacity})`);
+  g.addColorStop(0.28, `rgba(${r},${gr},${b},${opacity * 0.75})`);
+  g.addColorStop(0.65, `rgba(${r},${gr},${b},${opacity * 0.22})`);
+  g.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(size, size, 1);
+  return sprite;
+}
+
+function createSkyDome() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uZenith: { value: new THREE.Color(0x3a6fa8) },
+      uHorizon: { value: new THREE.Color(0xf2c28d) },
+      uSunDir: { value: new THREE.Vector3(0.62, 0.48, 0.52).normalize() },
+      uSunCol: { value: new THREE.Color(0xffe6b3) },
+      uStars: { value: 0.0 },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uZenith;
+      uniform vec3 uHorizon;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunCol;
+      uniform float uStars;
+      varying vec3 vDir;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y * 1.45, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uZenith, pow(h, 0.62));
+        float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunCol * pow(sunDot, 220.0) * 1.6;
+        col += uSunCol * pow(sunDot, 12.0) * 0.32;
+        if (uStars > 0.05 && d.y > 0.08) {
+          vec2 cell = floor(d.xz / (d.y + 0.15) * 48.0);
+          float s = hash(cell);
+          if (s > 0.992) col += vec3(0.95, 0.96, 1.0) * uStars * smoothstep(0.08, 0.35, d.y);
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  return { mesh: new THREE.Mesh(new THREE.SphereGeometry(85, 24, 16), mat), mat };
+}
+
 /**
- * Builds an iconic RuneLite 117 HD Varrock Square biome:
- * - Varrock cobblestone central plaza bordered by trimmed lawns & stone curbing
- * - Varrock Palace limestone battlements, portcullis gatehouse, twin spire towers & royal blue/gold banners
- * - Iconic Varrock Square Fountain in the center with tiered stone basin, GLSL animated water & sparkling fountain spray
- * - Horvik's Tudor timber-and-plaster Smithy with pitched terracotta roof, glowing furnace & chimney smoke
- * - Aubury's Rune Circle with etched obelisk, four rune pillars, levitating amethyst crystal & magic beam
- * - Varrock East Mine cliffside outcrop with glowing Runite, Adamant, Mithril & Gold ore veins
- * - Varrock Guard Training Yard with timber fence, weapon rack & articulated straw dummy
- * - Stone-walled Varrock Canal Dock with animated GLSL water, pier & fishing bobber
- * - Varrock street lamp posts, market stalls, drifting clouds & golden fireflies
+ * Builds an iconic RuneLite 117 HD Varrock Square biome with sky dome,
+ * additive glow halos, Tudor townhomes, 6 OSRS tree species, and landmarks.
  */
 export function buildBiome(scene) {
   const tex = createWorldTextures();
   const biomeGroup = new THREE.Group();
+  const skyDome = createSkyDome();
+  biomeGroup.add(skyDome.mesh);
 
   const animated = {
     flames: [],
     torchLights: [],
+    glowSprites: [],
     banners: [],
     forgeLight: null,
     altarCrystal: null,
@@ -123,14 +189,12 @@ export function buildBiome(scene) {
       y = (dist - 13.8) * 0.18 + Math.sin(x * 0.4) * 0.28;
     }
 
-    // Varrock canal basin on south-west
     const pondDist = Math.hypot(x - STATIONS.pond.x, z - STATIONS.pond.z);
     if (pondDist < 3.4) {
       y -= (3.4 - pondDist) * 0.35;
     }
     pos.setY(i, y);
 
-    // Varrock Square cobblestone courtyard & radiating stone avenues
     const inPlaza = Math.abs(x) < 4.8 && Math.abs(z - 1.4) < 4.5;
     const onAvenue =
       (Math.abs(x) < 1.85 && z > -12.5 && z < 11.5) ||
@@ -168,7 +232,6 @@ export function buildBiome(scene) {
   terrain.receiveShadow = true;
   biomeGroup.add(terrain);
 
-  // Decorative Varrock Square stone curb corners + streetlamp posts
   const stoneMat = flatMat(0x9b968c, { map: tex.stoneWall, flatShading: false, roughness: 0.88 });
   const darkStoneMat = flatMat(0x6c6860, { roughness: 0.9 });
   const timberMat = flatMat(0x6b4527, { map: tex.timber, flatShading: false });
@@ -189,6 +252,10 @@ export function buildBiome(scene) {
     );
     globe.position.y = 3.1;
     lamp.add(globe);
+    const halo = createGlowSprite(0xffb74d, 2.1, 0.72);
+    halo.position.y = 3.1;
+    lamp.add(halo);
+    animated.glowSprites.push(halo);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 6), flatMat(0x26292e, { metalness: 0.6 }));
     cap.position.y = 3.38;
     lamp.add(cap);
@@ -876,6 +943,26 @@ export function buildBiome(scene) {
       lightBoost = mode === 'dusk' ? 1.85 : mode === 'golden' ? 1.25 : 0.75;
       const winGlow = mode === 'dusk' ? 1.7 : mode === 'golden' ? 0.9 : 0.25;
       for (const wm of glowingWindows) wm.emissiveIntensity = winGlow;
+      for (const gs of animated.glowSprites) gs.material.opacity = mode === 'dusk' ? 1.0 : mode === 'golden' ? 0.72 : 0.32;
+      if (mode === 'dusk') {
+        skyDome.mat.uniforms.uZenith.value.setHex(0x0c1428);
+        skyDome.mat.uniforms.uHorizon.value.setHex(0x293556);
+        skyDome.mat.uniforms.uSunDir.value.set(-0.6, 0.25, -0.5).normalize();
+        skyDome.mat.uniforms.uSunCol.value.setHex(0xff9966);
+        skyDome.mat.uniforms.uStars.value = 1.0;
+      } else if (mode === 'noon') {
+        skyDome.mat.uniforms.uZenith.value.setHex(0x3a82c8);
+        skyDome.mat.uniforms.uHorizon.value.setHex(0xb8dcf2);
+        skyDome.mat.uniforms.uSunDir.value.set(0.35, 0.85, 0.35).normalize();
+        skyDome.mat.uniforms.uSunCol.value.setHex(0xfff9e6);
+        skyDome.mat.uniforms.uStars.value = 0.0;
+      } else {
+        skyDome.mat.uniforms.uZenith.value.setHex(0x3a6fa8);
+        skyDome.mat.uniforms.uHorizon.value.setHex(0xf2c28d);
+        skyDome.mat.uniforms.uSunDir.value.set(0.62, 0.45, 0.52).normalize();
+        skyDome.mat.uniforms.uSunCol.value.setHex(0xffe6b3);
+        skyDome.mat.uniforms.uStars.value = 0.0;
+      }
     },
     triggerDummyHit() {
       animated.dummyWobble = 1.0;
