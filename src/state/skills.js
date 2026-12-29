@@ -1,5 +1,5 @@
 /**
- * Persistent OSRS Skill XP tracker + SWE Loop Quest Journal.
+ * Persistent per-agent + squad OSRS Skill XP tracker and SWE Loop Quest Journal.
  * Stores strictly numeric XP counters locally in localStorage and
  * optionally syncs with the localhost bridge (/api/stats).
  */
@@ -15,7 +15,13 @@ export const SKILL_DEFS = [
   { id: 'Construction', icon: '🏠', color: '#eab308', desc: 'Resting in Hero Cottages' },
 ];
 
-const STORAGE_KEY = 'gielinorcode_skills_v1';
+const STORAGE_KEY = 'gielinorcode_skills_v2';
+
+function emptySkillMap() {
+  const m = {};
+  for (const s of SKILL_DEFS) m[s.id] = 0;
+  return m;
+}
 
 export function xpToLevel(xp) {
   return Math.min(99, 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 24)));
@@ -28,8 +34,8 @@ export function xpForLevel(lvl) {
 
 export class SkillTracker {
   constructor() {
-    this.xp = {};
-    for (const s of SKILL_DEFS) this.xp[s.id] = 0;
+    this.xp = emptySkillMap();
+    this.byAgent = {};
     this.questSteps = [
       { id: 'patch', label: 'Forge patch at Horvik’s Smithy', role: 'Developer', state: 'pending' },
       { id: 'test', label: 'Defeat Test Boss in Arena', role: 'Tester', state: 'pending' },
@@ -41,17 +47,36 @@ export class SkillTracker {
     this.loadLocal();
   }
 
+  ensureAgent(agentId) {
+    const id = String(agentId || 'build').slice(0, 48);
+    if (!this.byAgent[id]) this.byAgent[id] = emptySkillMap();
+    return this.byAgent[id];
+  }
+
   loadLocal() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gielinorcode_skills_v1');
       if (!raw) return;
       const parsed = JSON.parse(raw);
+      const srcSkills = parsed.skills && typeof parsed.skills === 'object' ? parsed.skills : parsed;
       for (const s of SKILL_DEFS) {
-        if (typeof parsed[s.id] === 'number' && Number.isFinite(parsed[s.id]) && parsed[s.id] >= 0) {
-          this.xp[s.id] = Math.floor(parsed[s.id]);
+        if (typeof srcSkills[s.id] === 'number' && Number.isFinite(srcSkills[s.id]) && srcSkills[s.id] >= 0) {
+          this.xp[s.id] = Math.floor(srcSkills[s.id]);
+        }
+      }
+      if (parsed.byAgent && typeof parsed.byAgent === 'object') {
+        for (const [aid, map] of Object.entries(parsed.byAgent)) {
+          if (!map || typeof map !== 'object') continue;
+          const clean = this.ensureAgent(aid);
+          for (const s of SKILL_DEFS) {
+            if (typeof map[s.id] === 'number' && Number.isFinite(map[s.id]) && map[s.id] >= 0) {
+              clean[s.id] = Math.floor(map[s.id]);
+            }
+          }
         }
       }
       if (typeof parsed._loops === 'number') this.completedLoops = Math.floor(parsed._loops);
+      if (typeof parsed.completedLoops === 'number') this.completedLoops = Math.floor(parsed.completedLoops);
     } catch {
       // ignore storage errors
     }
@@ -59,7 +84,10 @@ export class SkillTracker {
 
   saveLocal() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.xp, _loops: this.completedLoops }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ skills: this.xp, byAgent: this.byAgent, completedLoops: this.completedLoops })
+      );
     } catch {
       // ignore storage errors
     }
@@ -79,6 +107,19 @@ export class SkillTracker {
           changed = true;
         }
       }
+      if (data.byAgent && typeof data.byAgent === 'object') {
+        for (const [aid, map] of Object.entries(data.byAgent)) {
+          if (!map || typeof map !== 'object') continue;
+          const clean = this.ensureAgent(aid);
+          for (const s of SKILL_DEFS) {
+            const rv = Number(map[s.id] || 0);
+            if (rv > clean[s.id]) {
+              clean[s.id] = Math.floor(rv);
+              changed = true;
+            }
+          }
+        }
+      }
       if (typeof data.completedLoops === 'number' && data.completedLoops > this.completedLoops) {
         this.completedLoops = Math.floor(data.completedLoops);
         changed = true;
@@ -96,38 +137,67 @@ export class SkillTracker {
       fetch('/api/stats', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skills: this.xp, completedLoops: this.completedLoops }),
+        body: JSON.stringify({
+          skills: this.xp,
+          byAgent: this.byAgent,
+          completedLoops: this.completedLoops,
+        }),
       }).catch(() => {});
     }, 1200);
   }
 
-  addXp(skillName, amount) {
+  addXp(skillName, amount, agentId = null) {
     if (!amount || amount <= 0) return { leveledUp: false, skill: skillName, level: 1 };
     const key = SKILL_DEFS.some((s) => s.id === skillName) ? skillName : 'Firemaking';
-    const prevLvl = xpToLevel(this.xp[key]);
-    this.xp[key] += Math.floor(amount);
-    const nextLvl = xpToLevel(this.xp[key]);
+    const gain = Math.floor(amount);
+    const prevSquadLvl = xpToLevel(this.xp[key]);
+    this.xp[key] += gain;
+    const nextSquadLvl = xpToLevel(this.xp[key]);
+
+    let agentLeveled = false;
+    let agentLvl = nextSquadLvl;
+    if (agentId) {
+      const aMap = this.ensureAgent(agentId);
+      const prevAgentLvl = xpToLevel(aMap[key]);
+      aMap[key] += gain;
+      agentLvl = xpToLevel(aMap[key]);
+      agentLeveled = agentLvl > prevAgentLvl;
+    }
+
     this.saveLocal();
     this.scheduleBridgeSave();
-    return { leveledUp: nextLvl > prevLvl, skill: key, level: nextLvl, totalXp: this.getTotalXp() };
+    return {
+      leveledUp: agentId ? agentLeveled : nextSquadLvl > prevSquadLvl,
+      skill: key,
+      level: agentId ? agentLvl : nextSquadLvl,
+      totalXp: this.getTotalXp(),
+    };
   }
 
-  getTotalXp() {
-    return Object.values(this.xp).reduce((sum, v) => sum + v, 0);
+  getMapFor(agentId = null) {
+    if (!agentId || agentId === 'squad') return this.xp;
+    return this.ensureAgent(agentId);
   }
 
-  getTotalLevel() {
-    return SKILL_DEFS.reduce((sum, s) => sum + xpToLevel(this.xp[s.id]), 0);
+  getTotalXp(agentId = null) {
+    return Object.values(this.getMapFor(agentId)).reduce((sum, v) => sum + v, 0);
   }
 
-  getSkillSnapshot() {
+  getTotalLevel(agentId = null) {
+    const m = this.getMapFor(agentId);
+    return SKILL_DEFS.reduce((sum, s) => sum + xpToLevel(m[s.id]), 0);
+  }
+
+  getSkillSnapshot(agentId = null) {
+    const m = this.getMapFor(agentId);
     return SKILL_DEFS.map((def) => {
-      const curXp = this.xp[def.id] || 0;
+      const curXp = m[def.id] || 0;
       const lvl = xpToLevel(curXp);
       const curFloor = xpForLevel(lvl);
       const nextFloor = xpForLevel(Math.min(99, lvl + 1));
+      const toNext = lvl >= 99 ? 0 : Math.max(0, nextFloor - curXp);
       const pct = lvl >= 99 ? 100 : Math.min(100, Math.round(((curXp - curFloor) / Math.max(1, nextFloor - curFloor)) * 100));
-      return { ...def, xp: curXp, level: lvl, pct };
+      return { ...def, xp: curXp, level: lvl, pct, toNext };
     });
   }
 
@@ -139,7 +209,6 @@ export class SkillTracker {
     const target = this.questSteps.find((q) => q.id === stepId);
     if (!target) return false;
 
-    // Mark previously active steps done when moving forward in the SWE loop
     for (const q of this.questSteps) {
       if (q.id !== stepId && q.state === 'active') {
         q.state = 'done';
@@ -147,7 +216,6 @@ export class SkillTracker {
     }
     target.state = ok === false && stepId === 'test' ? 'failed' : 'active';
 
-    // If every step has been touched (3 done + 1 active), celebrate loop completion on next cycle!
     const doneCount = this.questSteps.filter((q) => q.state === 'done').length;
     if (doneCount >= 3 && target.state === 'active') {
       target.state = 'done';

@@ -22,6 +22,9 @@ const orbTotal = document.getElementById('orb-total');
 const chatLines = document.getElementById('chat-lines');
 const agentListEl = document.getElementById('agent-list');
 const skillsGridEl = document.getElementById('skills-grid');
+const skillsOwnerTitle = document.getElementById('skills-owner-title');
+const skillsAgentPicker = document.getElementById('skills-agent-picker');
+const skillDetailBox = document.getElementById('skill-detail-box');
 const totalLevelBadge = document.getElementById('total-level-badge');
 const questStepsEl = document.getElementById('quest-steps');
 const questLoopsEl = document.getElementById('quest-loops');
@@ -246,24 +249,95 @@ function addChatLine(html) {
   chatLines.scrollTop = chatLines.scrollHeight;
 }
 
+let inspectedSkillsId = 'squad';
+let inspectedSkillName = null;
+
+function openSkillsForAgent(agentId) {
+  inspectedSkillsId = agentId || 'squad';
+  controlPanel.classList.remove('collapsed');
+  document.querySelectorAll('.osrs-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'skills'));
+  document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('hidden', p.id !== 'tab-skills'));
+  renderSkillsTab();
+}
+
 function renderSkillsTab() {
   if (!skillsGridEl) return;
-  const snap = skills.getSkillSnapshot();
-  totalXpValue.textContent = skills.getTotalXp().toLocaleString();
-  if (totalLevelBadge) totalLevelBadge.textContent = `Total: ${skills.getTotalLevel()}`;
-  skillsGridEl.innerHTML = snap
-    .map(
-      (s) => `
-      <div class="skill-cell" title="${s.desc} (${s.xp.toLocaleString()} XP)">
-        <div class="skill-cell-top">
-          <span>${s.icon}</span>
-          <span class="skill-cell-lvl">${s.level}/99</span>
-        </div>
-        <div class="skill-cell-name">${s.id}</div>
-        <div class="skill-bar"><div class="skill-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
-      </div>`
-    )
-    .join('');
+  if (inspectedSkillsId !== 'squad' && !characters.has(inspectedSkillsId)) {
+    inspectedSkillsId = 'squad';
+  }
+  const targetChar = inspectedSkillsId === 'squad' ? null : characters.get(inspectedSkillsId);
+  const queryId = targetChar ? targetChar.agent.id : 'squad';
+  const snap = skills.getSkillSnapshot(queryId);
+
+  totalXpValue.textContent = skills.getTotalXp('squad').toLocaleString();
+  if (skillsOwnerTitle) {
+    skillsOwnerTitle.textContent = targetChar ? `${targetChar.agent.name}'s Skills` : 'Squad Skills';
+  }
+  if (totalLevelBadge) {
+    totalLevelBadge.textContent = `Total: ${skills.getTotalLevel(queryId)}`;
+  }
+
+  // Render Squad + Per-Agent Selector Pills
+  if (skillsAgentPicker) {
+    skillsAgentPicker.innerHTML = '';
+    const pills = [
+      { id: 'squad', label: 'Squad', color: '#eab308' },
+      ...Array.from(characters.values()).map((c) => ({ id: c.agent.id, label: c.agent.name, color: c.agent.color || '#e67e22' })),
+    ];
+    for (const p of pills) {
+      const btn = document.createElement('button');
+      btn.className = `skill-pill ${inspectedSkillsId === p.id ? 'active' : ''}`;
+      btn.innerHTML = `<span class="skill-pill-dot" style="background:${p.color}"></span><span>${p.label}</span>`;
+      btn.addEventListener('click', () => {
+        inspectedSkillsId = p.id;
+        renderSkillsTab();
+      });
+      skillsAgentPicker.appendChild(btn);
+    }
+  }
+
+  skillsGridEl.innerHTML = '';
+  for (const s of snap) {
+    const cell = document.createElement('div');
+    cell.className = `skill-cell ${inspectedSkillName === s.id ? 'selected' : ''}`;
+    cell.title = `${s.desc} (${s.xp.toLocaleString()} XP)`;
+    cell.innerHTML = `
+      <div class="skill-cell-top">
+        <span>${s.icon}</span>
+        <span class="skill-cell-lvl">${s.level}/99</span>
+      </div>
+      <div class="skill-cell-name">${s.id}</div>
+      <div class="skill-bar"><div class="skill-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+    `;
+    const showDetail = () => {
+      inspectedSkillName = s.id;
+      if (skillDetailBox) {
+        const owner = targetChar ? targetChar.agent.name : 'Squad';
+        skillDetailBox.innerHTML = `<b>${owner} · ${s.icon} ${s.id} (Lvl ${s.level})</b><br>${s.xp.toLocaleString()} XP · ${
+          s.level >= 99 ? 'MAXED!' : `${s.toNext.toLocaleString()} XP to lvl ${s.level + 1}`
+        }`;
+      }
+    };
+    cell.addEventListener('mouseenter', showDetail);
+    cell.addEventListener('click', () => {
+      showDetail();
+      renderSkillsTab();
+    });
+    skillsGridEl.appendChild(cell);
+  }
+
+  if (skillDetailBox) {
+    const activeSkill = snap.find((s) => s.id === inspectedSkillName) || snap[0];
+    const owner = targetChar ? targetChar.agent.name : 'Squad';
+    const ownerXp = skills.getTotalXp(queryId);
+    if (activeSkill && inspectedSkillName) {
+      skillDetailBox.innerHTML = `<b>${owner} · ${activeSkill.icon} ${activeSkill.id} (Lvl ${activeSkill.level})</b><br>${activeSkill.xp.toLocaleString()} XP · ${
+        activeSkill.level >= 99 ? 'MAXED!' : `${activeSkill.toNext.toLocaleString()} XP to lvl ${activeSkill.level + 1}`
+      }`;
+    } else {
+      skillDetailBox.innerHTML = `<b>${owner} Total:</b> ${ownerXp.toLocaleString()} XP · Click any skill to inspect`;
+    }
+  }
 }
 
 function renderQuestTab() {
@@ -309,7 +383,7 @@ function handleActionPulse(character, anim) {
     effects.spawnBurst(new THREE.Vector3(st.x, 0.95, st.z), 0x38bdf8, 6, 2.2);
   } else if (anim === 'chop') {
     effects.spawnBurst(new THREE.Vector3(character.lookTarget.x, 1.05, character.lookTarget.z), 0xd4a373, 6, 2.3);
-    const res = skills.addXp('Woodcutting', 6);
+    const res = skills.addXp('Woodcutting', 6, character.agent.id);
     renderSkillsTab();
     if (res.leveledUp) {
       effects.spawnFireworks(character.pos);
@@ -428,7 +502,7 @@ function applyAgentEvent(evt) {
     const gained = evt.xp || activity.xp;
     if (gained > 0) {
       const heroLeveled = ch.addXp(gained);
-      const skillRes = skills.addXp(activity.skill, gained);
+      const skillRes = skills.addXp(activity.skill, gained, agentId);
       const st = STATIONS[activity.station];
       effects.spawnXpDrop(activity.skill, gained, st?.color || '#f97316');
       renderSkillsTab();
@@ -583,6 +657,10 @@ canvas.addEventListener('contextmenu', (e) => {
     items.push({
       html: `Follow <span class="ctx-agent">${hit.name}</span>`,
       onClick: () => startFollowing(hit.id, true),
+    });
+    items.push({
+      html: `Inspect Skills <span class="ctx-agent">${hit.name}</span>`,
+      onClick: () => openSkillsForAgent(hit.id),
     });
     items.push({
       html: `Examine <span class="ctx-agent">${hit.name}</span>`,

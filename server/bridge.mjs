@@ -267,14 +267,23 @@ function loadStats() {
       const parsed = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
       const skills = {};
       for (const s of ALLOWED_SKILLS) skills[s] = Math.max(0, Math.floor(Number(parsed?.skills?.[s] || 0)));
-      return { skills, completedLoops: Math.max(0, Math.floor(Number(parsed?.completedLoops || 0))) };
+      const byAgent = {};
+      if (parsed?.byAgent && typeof parsed.byAgent === 'object') {
+        for (const [aid, map] of Object.entries(parsed.byAgent).slice(0, 24)) {
+          const cleanId = String(aid).slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, '');
+          if (!cleanId || !map || typeof map !== 'object') continue;
+          byAgent[cleanId] = {};
+          for (const s of ALLOWED_SKILLS) byAgent[cleanId][s] = Math.max(0, Math.floor(Number(map[s] || 0)));
+        }
+      }
+      return { skills, byAgent, completedLoops: Math.max(0, Math.floor(Number(parsed?.completedLoops || 0))) };
     }
   } catch {
     // ignore corrupt stats file
   }
   const skills = {};
   for (const s of ALLOWED_SKILLS) skills[s] = 0;
-  return { skills, completedLoops: 0 };
+  return { skills, byAgent: {}, completedLoops: 0 };
 }
 
 function saveStats(raw) {
@@ -282,6 +291,20 @@ function saveStats(raw) {
   for (const s of ALLOWED_SKILLS) {
     const val = Math.floor(Number(raw?.skills?.[s] || 0));
     if (Number.isFinite(val) && val > cur.skills[s]) cur.skills[s] = val;
+  }
+  if (raw?.byAgent && typeof raw.byAgent === 'object') {
+    for (const [aid, map] of Object.entries(raw.byAgent).slice(0, 24)) {
+      const cleanId = String(aid).slice(0, 48).replace(/[^a-zA-Z0-9_/-]/g, '');
+      if (!cleanId || !map || typeof map !== 'object') continue;
+      if (!cur.byAgent[cleanId]) {
+        cur.byAgent[cleanId] = {};
+        for (const s of ALLOWED_SKILLS) cur.byAgent[cleanId][s] = 0;
+      }
+      for (const s of ALLOWED_SKILLS) {
+        const val = Math.floor(Number(map[s] || 0));
+        if (Number.isFinite(val) && val > cur.byAgent[cleanId][s]) cur.byAgent[cleanId][s] = val;
+      }
+    }
   }
   const loops = Math.floor(Number(raw?.completedLoops || 0));
   if (Number.isFinite(loops) && loops > cur.completedLoops) cur.completedLoops = loops;
