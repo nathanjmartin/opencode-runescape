@@ -210,7 +210,7 @@ export function inferArchetype(agent) {
   if (hay.includes('threat') || hay.includes('plan') || hay.includes('arch') || hay.includes('model')) {
     return 'wizard';
   }
-  if (hay.includes('explore') || hay.includes('recon') || hay.includes('search')) {
+  if (hay.includes('test') || hay.includes('qa') || hay.includes('explore') || hay.includes('recon') || hay.includes('search')) {
     return 'ranger';
   }
   return 'smith';
@@ -224,7 +224,7 @@ export function getExamineLine(agent) {
   const defaults = {
     knight: 'Sworn defender of Varrock. Never trusts unsanitized input.',
     wizard: "Studies attack surfaces at Aubury's Rune Circle.",
-    ranger: 'Tracks down references across the darkest repositories.',
+    ranger: 'Stress-tests every edge case on the Varrock Guard Dummies.',
     smith: "Hammers clean patches at Horvik's Varrock anvil.",
   };
   return `${agent.name} (lvl-${agent.level || 1}): ${defaults[archetype]}`;

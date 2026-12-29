@@ -1,71 +1,60 @@
-# GielinorCode — Local 3D RuneScape Visualizer for OpenCode
+# GielinorCode — Local 3D Varrock Square Visualizer & SWE Agent Kit for OpenCode
 
-Watch your configured OpenCode agents work in a flat-shaded Old School RuneScape clearing — completely offline and privacy-safe for local-model security workflows.
+Watch your configured OpenCode agents work in a flat-shaded **Old School RuneScape Varrock Square** clearing — completely offline and privacy-safe for local-model security workflows — and bootstrap a disciplined 4-agent SWE & Security loop with one command.
 
-- **Dynamic roster:** If you only have OpenCode's single default agent (`build`), only **1 character** spawns. Add `developer`, `security-auditor`, and `threat-modeler`, and all 3 appear with role-appropriate gear and capes matching their configured hex `color`.
-- **100% local & sanitized:** Binds strictly to `127.0.0.1:4196`, uses zero external CDNs, and only transmits metadata (`agentId`, `status`, `toolName`, `ok`). Prompts, source code, file paths, and command outputs never leave OpenCode.
+- **Dynamic roster:** If you only have OpenCode's single default agent (`build`), only **1 character** spawns. Install the 4-agent SWE squad (`developer`, `tester`, `reviewer`, `threat-modeler`), and all 4 appear with role-appropriate gear and trimmed skillcapes matching their configured hex `color`.
+- **100% local & sanitized:** Binds strictly to `127.0.0.1:4196`, uses zero external CDNs, and only transmits metadata (`agentId`, `status`, `tool`, `ok`). Prompts, source code, file paths, and command outputs never leave OpenCode.
 
 ---
 
-## Activity Mapping
+## Varrock Square Activity Mapping
 
-| OpenCode State / Tool | RuneScape Station & Activity |
+| OpenCode State / Tool | Varrock Landmark & Activity |
 | --- | --- |
-| `idle` | Resting by the Campfire or Fishing at the Pond |
-| Thinking / LLM inference | Channeling at the Runecrafting Altar |
-| `read`, `grep`, `glob` | Mining Runite & Iron ore rocks |
-| `edit`, `write`, `apply_patch` | Smithing at the Forge Anvil (+Smithing XP) |
-| `bash` / tests / scans | Sparring the Combat Dummy (hitsplats on pass/fail) |
+| `idle` | Gathering at **Varrock Square Fountain** or fishing at **Varrock Canal Dock** |
+| Thinking / LLM inference | Channeling at **Aubury's Rune Circle** |
+| `read`, `grep`, `glob` | Mining Runite & Adamant ore at **Varrock East Mine** |
+| `edit`, `write`, `apply_patch` | Smithing at **Horvik's Smithy & Anvil** (+Smithing XP) |
+| `bash` / tests / sanitizers | Sparring the **Varrock Guard Dummies** (hitsplats on pass/fail) |
 | Permission prompt (`ask`) | Waving with yellow overhead `"Awaiting your approval!"` |
 
 ---
 
-## Quick Start
+## One-Step Setup (Plugin + 4-Agent Squad + Language Skills)
 
-### 1. Run the Visualizer + Local Bridge
 ```bash
+git clone https://github.com/nathanjmartin/opencode-runescape.git
+cd opencode-runescape
 npm install
 npm run build
-node server/bridge.mjs --project /path/to/your/work-project
-```
-Open `http://127.0.0.1:4196` in your browser (or put it on a second monitor).
-
-> Want to test live events without OpenCode running? Run `npm run test:events` in a second terminal while the bridge is up.
-
-### 2. Connect Your Normal `opencode` Workflow
-Because you just run `opencode` inside your project directory, install the tiny telemetry plugin once globally so every project automatically connects:
-
-- **OpenCode V2 (recommended):**
-  ```bash
-  mkdir -p ~/.config/opencode/plugins/gielinorcode
-  cp plugins/opencode-v2/index.ts ~/.config/opencode/plugins/gielinorcode/index.ts
-  ```
-- **OpenCode V1.x:**
-  ```bash
-  mkdir -p ~/.config/opencode/plugin
-  cp plugins/opencode-v1/index.ts ~/.config/opencode/plugin/gielinorcode.ts
-  ```
-
-Then just `cd` into your project and run `opencode` as usual. If the visualizer isn't running, the plugin silently no-ops and never slows down or blocks OpenCode.
-
-### 3. Add Your Starter Security & Dev Agents (Optional)
-Copy whichever starter agents you want into your project's `.opencode/agents/` folder (or `~/.config/opencode/agents/` to share them across all projects):
-
-```bash
-mkdir -p /path/to/your/work-project/.opencode/agents
-cp starter-agents/.opencode/agents/*.md /path/to/your/work-project/.opencode/agents/
+npm run setup
 ```
 
-Included agents:
-- **`developer.md`** (`mode: primary`, orange cape) — Implements changes, runs tests, and can invoke `security-auditor`.
-- **`security-auditor.md`** (`mode: subagent`, cyan cape, knight armor) — Read-only vulnerability & secret scanner (`edit` and web tools denied). Invoke by saying *"Use the security-auditor subagent to review my changes"* or `@security-auditor`.
-- **`threat-modeler.md`** (`mode: all`, purple cape, wizard robes) — Read-only STRIDE threat modeler and planner (`edit`, `shell`, and web tools denied). Cycle to it with `Tab` in OpenCode.
+`npm run setup` (`scripts/install.mjs`) automatically:
+1. Detects whether you run **OpenCode V1 or V2** (`opencode --version`).
+2. Installs the matching GielinorCode telemetry plugin into `~/.config/opencode/`.
+3. Installs the **4-Agent SWE & Security Squad** globally (without overwriting any existing agents you customized):
+   - **`developer`** (`mode: primary`, orange skillcape) — Generalist engineer (Python, C, Bash, etc.) that implements minimal changes, coordinates `@tester` and `@reviewer`, and updates docs once green.
+   - **`tester`** (`mode: subagent`, green d'hide ranger) — Adversarial QA locked to editing **test files only** (`tests/**`, `*_test.*`, `test_*`) and running test/linter/sanitizer commands (`pytest`, `ctest`, `asan`, `shellcheck`).
+   - **`reviewer`** (`mode: subagent`, Rune knight armor) — Strictly read-only combined **Code Reviewer + Security Auditor** (`edit` and web tools denied; runs a 2-pass correctness + security audit).
+   - **`threat-modeler`** (`mode: all`, mystic wizard robes) — Read-only STRIDE security architect you `Tab` into before large/risky changes.
+4. Installs 3 global **Language Skills** (`~/.config/opencode/skills/`) so one `developer` agent loads focused checklists on demand instead of splitting into per-language agents:
+   - **`c-safety`** — memory/bounds safety, integer overflow guards, `-fsanitize=address,undefined`
+   - **`python-dev`** — safe `subprocess` list args, path validation, `pytest`, no `pickle`/`eval`
+   - **`bash-hardening`** — `set -euo pipefail`, strict quoting, `mktemp` cleanup traps, `shellcheck`
+
+> Want **only** the visualizer plugin without adding new agents? Run `node scripts/install.mjs --plugin-only`.
+> Want to drop the reusable `AGENTS.md` template into a work repo? Run `node scripts/install.mjs --init-project /path/to/your/repo`.
 
 ---
 
-## Controls in the Visualizer
-- **Left-drag:** Orbit camera
-- **Scroll:** Zoom in/out
-- **Right-click any agent or station:** Classic OSRS context menu (`Examine`, `Focus`, `Send to station`)
-- **Top-right compass `N`:** Reset camera to North
-- **Right panel:** Switch between 1-Agent, 2-Agent, and 3-Agent demo presets or trigger individual skills anytime.
+## Launch Varrock Square
+
+```bash
+node server/bridge.mjs --project /path/to/your/work-project
+```
+Open `http://127.0.0.1:4196` on a side monitor, then run `opencode` in your project as usual.
+
+- Press **`Tab`** in OpenCode to switch between primary agents (`developer`, `threat-modeler`, `build`, `plan`).
+- Type **`@tester`** or **`@reviewer`** to invoke subagents directly (or let `developer` spawn them).
+- To test live SSE events without OpenCode running, run `npm run test:events` in a second terminal while the bridge is up.

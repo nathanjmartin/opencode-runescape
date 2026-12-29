@@ -1,6 +1,6 @@
 /**
  * Local demo presets & event generator so the user can test
- * 1-agent (default Build), 2-agent, or 3-agent security squad
+ * 1-agent (default Build), 2-agent, or the 4-agent SWE/Security squad
  * setups right away before or alongside live OpenCode sessions.
  */
 
@@ -16,18 +16,18 @@ export const ROSTER_PRESETS = {
   ],
   duo: [
     {
-      id: 'build',
-      name: 'Build',
+      id: 'developer',
+      name: 'Developer',
       mode: 'primary',
       color: '#e67e22',
-      description: 'Default OpenCode coding agent. Forges patches and runs tests.',
+      description: 'Generalist engineer (Python, C, Bash) who implements changes and updates docs.',
     },
     {
-      id: 'plan',
-      name: 'Plan',
-      mode: 'primary',
-      color: '#8b5cf6',
-      description: 'Read-only architect that investigates and plans before editing.',
+      id: 'reviewer',
+      name: 'Reviewer',
+      mode: 'subagent',
+      color: '#38bdf8',
+      description: 'Read-only Code Reviewer & Security Auditor checking bugs, memory safety, and vulns.',
     },
   ],
   squad: [
@@ -36,21 +36,28 @@ export const ROSTER_PRESETS = {
       name: 'Developer',
       mode: 'primary',
       color: '#e67e22',
-      description: 'Implements features, fixes bugs, and runs local test suites.',
+      description: 'Generalist engineer (Python, C, Bash) who implements changes and coordinates the loop.',
     },
     {
-      id: 'security-auditor',
-      name: 'Security Auditor',
+      id: 'tester',
+      name: 'Tester',
+      mode: 'subagent',
+      color: '#22c55e',
+      description: 'Adversarial QA engineer locked to test files, pytest, ASAN, and shellcheck.',
+    },
+    {
+      id: 'reviewer',
+      name: 'Reviewer',
       mode: 'subagent',
       color: '#38bdf8',
-      description: 'Read-only vulnerability, auth, and secret scanner.',
+      description: 'Read-only Code Reviewer & Security Auditor inspecting diffs for bugs and vulns.',
     },
     {
       id: 'threat-modeler',
       name: 'Threat Modeler',
-      mode: 'primary',
+      mode: 'all',
       color: '#a855f7',
-      description: 'Designs threat models and trust boundaries without editing files.',
+      description: 'Read-only STRIDE security architect mapping trust boundaries before big edits.',
     },
   ],
 };
@@ -58,24 +65,30 @@ export const ROSTER_PRESETS = {
 const DEMO_SCRIPTS = {
   developer: [
     { status: 'thinking', tool: '', duration: 2800 },
-    { status: 'busy', tool: 'read', duration: 3000 },
+    { status: 'busy', tool: 'read', duration: 2900 },
     { status: 'busy', tool: 'edit', duration: 4200 },
-    { status: 'busy', tool: 'bash', duration: 3800, ok: true },
-    { status: 'idle', tool: '', duration: 4200 },
+    { status: 'busy', tool: 'bash', duration: 3400, ok: true },
+    { status: 'idle', tool: '', duration: 3800 },
   ],
-  'security-auditor': [
+  tester: [
+    { status: 'busy', tool: 'bash', duration: 3800, ok: true },
+    { status: 'busy', tool: 'edit', duration: 3200 },
+    { status: 'busy', tool: 'bash', duration: 3500, ok: false },
+    { status: 'busy', tool: 'bash', duration: 3400, ok: true },
+    { status: 'idle', tool: '', duration: 3600 },
+  ],
+  reviewer: [
     { status: 'busy', tool: 'grep', duration: 3600 },
     { status: 'thinking', tool: '', duration: 3000 },
     { status: 'busy', tool: 'read', duration: 3400 },
-    { status: 'busy', tool: 'bash', duration: 3200, ok: false },
-    { status: 'permission', tool: 'bash', duration: 3000 },
+    { status: 'permission', tool: 'bash', duration: 2800 },
     { status: 'idle', tool: '', duration: 3800 },
   ],
   'threat-modeler': [
     { status: 'thinking', tool: '', duration: 4000 },
     { status: 'busy', tool: 'glob', duration: 3000 },
     { status: 'thinking', tool: '', duration: 3600 },
-    { status: 'idle', tool: '', duration: 4500 },
+    { status: 'idle', tool: '', duration: 4200 },
   ],
   build: [
     { status: 'thinking', tool: '', duration: 2800 },
@@ -83,12 +96,6 @@ const DEMO_SCRIPTS = {
     { status: 'busy', tool: 'edit', duration: 4200 },
     { status: 'busy', tool: 'bash', duration: 3600, ok: true },
     { status: 'idle', tool: '', duration: 4000 },
-  ],
-  plan: [
-    { status: 'busy', tool: 'glob', duration: 3200 },
-    { status: 'thinking', tool: '', duration: 3800 },
-    { status: 'busy', tool: 'read', duration: 3000 },
-    { status: 'idle', tool: '', duration: 4200 },
   ],
 };
 
@@ -123,8 +130,7 @@ export class DemoSimulator {
     this.stop();
     if (!this.enabled) return;
     this.roster.forEach((agent, idx) => {
-      // Stagger initial actions so agents don't move in lockstep
-      const delay = 400 + idx * 1400;
+      const delay = 400 + idx * 1100;
       const timer = setTimeout(() => this.tickAgent(agent), delay);
       this.timers.set(agent.id, timer);
     });
