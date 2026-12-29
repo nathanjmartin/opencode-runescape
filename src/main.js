@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildBiome } from './world/biome.js';
 import { AgentCharacter } from './world/character.js';
 import { EffectsManager } from './world/effects.js';
-import { STATIONS, mapToolToActivity, getExamineLine } from './state/mapping.js';
+import { STATIONS, BOSS_CATALOG, BOSS_SPAWN_SPOTS, mapToolToActivity, getExamineLine } from './state/mapping.js';
 import { ROSTER_PRESETS, DemoSimulator } from './state/simulator.js';
 import { SkillTracker } from './state/skills.js';
 import { SoundEngine } from './audio/sfx.js';
@@ -150,14 +150,40 @@ let autoFollowActive = false;
 let desiredFollowZoom = null;
 let liveConnected = false;
 
-// Test Suite Boss Fight state (Dark Wizard Bug Boss in SE Arena)
+// Multi-Boss & Multi-Spot Varrock Boss Fight state
 const bossState = {
   active: false,
   hp: 100,
   failing: false,
   lastHitAt: 0,
-  anchor: new THREE.Vector3(STATIONS.combat.x, 3.1, STATIONS.combat.z),
+  bossIndex: -1,
+  spotIndex: -1,
+  boss: BOSS_CATALOG[0],
+  spot: BOSS_SPAWN_SPOTS[0],
+  anchor: new THREE.Vector3(BOSS_SPAWN_SPOTS[0].x, BOSS_CATALOG[0].anchorY, BOSS_SPAWN_SPOTS[0].z),
 };
+
+function spawnBossEncounter(failing = false, forceNew = false) {
+  if (!bossState.active || forceNew) {
+    // Pick a different boss AND a different Varrock spawn clearing!
+    const nextBossChoices = BOSS_CATALOG.map((_, i) => i).filter((i) => i !== bossState.bossIndex);
+    const nextSpotChoices = BOSS_SPAWN_SPOTS.map((_, i) => i).filter((i) => i !== bossState.spotIndex);
+    bossState.bossIndex = nextBossChoices[Math.floor(Math.random() * nextBossChoices.length)];
+    bossState.spotIndex = nextSpotChoices[Math.floor(Math.random() * nextSpotChoices.length)];
+    bossState.boss = BOSS_CATALOG[bossState.bossIndex];
+    bossState.spot = BOSS_SPAWN_SPOTS[bossState.spotIndex];
+    bossState.hp = 100;
+    bossState.anchor.set(bossState.spot.x, bossState.boss.anchorY, bossState.spot.z);
+    effects.spawnBurst(new THREE.Vector3(bossState.spot.x, 1.4, bossState.spot.z), bossState.boss.sparkHex, 14, 3.0);
+    addChatLine(
+      `<span class="chat-warn">⚔️ ${bossState.boss.name} (lvl-${bossState.boss.level}) spawned at <b>${bossState.spot.name}</b>!</span>`
+    );
+  }
+  bossState.active = true;
+  bossState.failing = failing;
+  bossState.lastHitAt = performance.now();
+  biome.setBossState(true, bossState.failing, false, bossState.boss.id, bossState.spot);
+}
 
 // Context Window Scroll Stack state (0-100%)
 let contextPct = 12;
@@ -447,31 +473,35 @@ function handleActionPulse(character, anim) {
   } else if (anim === 'attack') {
     biome.triggerDummyHit();
     bossState.lastHitAt = performance.now();
+    const bx = bossState.active ? bossState.spot.x : st.x;
+    const bz = bossState.active ? bossState.spot.z : st.z;
 
     if (ok) {
       const hitVal = Math.floor(14 + Math.random() * 18);
-      effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, hitVal, 'red');
-      effects.spawnBurst(new THREE.Vector3(st.x, 1.4, st.z), 0xfacc15, 7, 2.6);
+      effects.spawnHitsplat(new THREE.Vector3(bx, 2.1, bz), camera, viewport, hitVal, 'red');
+      effects.spawnBurst(new THREE.Vector3(bx, 1.4, bz), 0xfacc15, 7, 2.6);
       if (bossState.active) {
         bossState.hp = Math.max(0, bossState.hp - hitVal);
         if (bossState.hp <= 0) {
-          // Boss defeated — golden OSRS Loot Beam!
-          biome.setBossState(false, false, true);
+          // Boss defeated — golden OSRS Loot Beam right where it fell!
+          const slain = bossState.boss;
+          const spot = bossState.spot;
+          biome.setBossState(false, false, true, slain.id, spot);
           bossState.active = false;
           bossState.hp = 100;
-          effects.spawnFireworks(new THREE.Vector3(st.x, 0.5, st.z));
+          effects.spawnFireworks(new THREE.Vector3(spot.x, 0.5, spot.z));
           sfx.playLevelUp();
-          addChatLine(`<span class="chat-agent">${character.agent.name}</span> <span class="chat-xp">slayed the Bug Boss! Golden loot beam dropped!</span>`);
+          addChatLine(
+            `<span class="chat-agent">${character.agent.name}</span> <span class="chat-xp">slayed ${slain.name} at ${spot.name}! Dropped: ${slain.loot}!</span>`
+          );
         } else {
-          biome.setBossState(true, false, false);
+          biome.setBossState(true, false, false, bossState.boss.id, bossState.spot);
         }
       }
     } else {
-      // Failing test run — Dark Wizard Boss hits back!
-      bossState.active = true;
-      bossState.failing = true;
-      biome.setBossState(true, true, false);
-      effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, '0', 'blue');
+      // Failing test run — Active Boss hits back!
+      spawnBossEncounter(true, false);
+      effects.spawnHitsplat(new THREE.Vector3(bossState.spot.x, 2.1, bossState.spot.z), camera, viewport, '0', 'blue');
       effects.spawnHitsplat(
         new THREE.Vector3(character.pos.x, 2.1, character.pos.z),
         camera,
@@ -479,7 +509,7 @@ function handleActionPulse(character, anim) {
         Math.floor(9 + Math.random() * 12),
         'red'
       );
-      effects.spawnBurst(new THREE.Vector3(character.pos.x, 1.3, character.pos.z), 0xc026d3, 8, 2.5);
+      effects.spawnBurst(new THREE.Vector3(character.pos.x, 1.3, character.pos.z), bossState.boss.sparkHex, 8, 2.5);
     }
   }
 }
@@ -537,7 +567,7 @@ function applyAgentEvent(evt) {
       id: agentId,
       name: evt.agentName || agentId.replace(/[-_]/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()),
       color: evt.color || '#e67e22',
-      description: evt.description || 'Active OpenCode agent.',
+      description: evt.description || 'Active coding agent.',
     };
     setRoster([...Array.from(characters.values()).map((c) => c.agent), newAgent]);
   }
@@ -584,16 +614,16 @@ function applyAgentEvent(evt) {
     }
   }
 
-  ch.setActivity(activity, { status, tool: evt.tool, ok: evt.ok });
-
-  // Update Boss Fight when starting a bash/test activity
+  // Spawn or keep active boss BEFORE routing the hero so they run straight to the boss's clearing!
   if (activity.station === 'combat') {
-    bossState.active = true;
-    bossState.failing = evt.ok === false;
-    bossState.lastHitAt = performance.now();
-    if (bossState.hp <= 0) bossState.hp = 100;
-    biome.setBossState(true, bossState.failing, false);
+    spawnBossEncounter(evt.ok === false, false);
   }
+  ch.setActivity(activity, {
+    status,
+    tool: evt.tool,
+    ok: evt.ok,
+    bossSpot: activity.station === 'combat' ? bossState.spot : null,
+  });
 
   // Update SWE Loop Quest Tracker
   if (status !== 'idle') {
@@ -841,6 +871,18 @@ function drawMinimap() {
     minimapCtx.fillRect(cx + st.x * scale - 3, cy + st.z * scale - 3, 6, 6);
   }
 
+  if (bossState.active) {
+    const bx = cx + bossState.spot.x * scale;
+    const by = cy + bossState.spot.z * scale;
+    minimapCtx.fillStyle = bossState.boss.color || '#ef4444';
+    minimapCtx.beginPath();
+    minimapCtx.arc(bx, by, 5.2, 0, Math.PI * 2);
+    minimapCtx.fill();
+    minimapCtx.strokeStyle = '#ffffff';
+    minimapCtx.lineWidth = 1.4;
+    minimapCtx.stroke();
+  }
+
   for (const ch of characters.values()) {
     const px = cx + ch.pos.x * scale;
     const py = cy + ch.pos.z * scale;
@@ -1029,6 +1071,11 @@ document.querySelectorAll('[data-sim-action]').forEach((btn) => {
       return;
     }
     const targetId = selectedAgentId || Array.from(characters.keys())[0] || 'build';
+    if (action === 'next-boss') {
+      spawnBossEncounter(false, true);
+      applyAgentEvent({ type: 'agent.activity', agentId: targetId, status: 'busy', tool: 'bash', ok: true });
+      return;
+    }
     if (action === 'idle') {
       applyAgentEvent({ type: 'session.idle', agentId: targetId, status: 'idle' });
     } else if (action === 'sleep') {
@@ -1183,6 +1230,8 @@ function animate() {
       hpPct: bossState.hp,
       failing: bossState.failing,
       anchor: bossState.anchor,
+      label: `${bossState.boss.name} (lvl-${bossState.boss.level})`,
+      color: bossState.boss.color,
     },
     {
       pct: contextPct,

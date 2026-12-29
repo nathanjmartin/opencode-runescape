@@ -802,42 +802,230 @@ export function buildBiome(scene) {
   combat.add(dummyGroup);
   animated.dummyGroup = dummyGroup;
 
-  // Test Suite Boss Fight: Varrock Dark Wizard ("Bug Boss") + Golden OSRS Loot Beam!
-  const bossGroup = new THREE.Group();
-  bossGroup.position.set(0, 0.08, 0);
-  bossGroup.visible = false;
+  tagInteractive(combat, { type: 'station', id: 'combat', name: STATIONS.combat.name });
+  biomeGroup.add(combat);
+
+  // --- 7b. Dynamic Multi-Spot Boss Arena (4 Iconic OSRS Bosses + Movable Loot Beam) ---
+  const bossArenaRoot = new THREE.Group();
+  bossArenaRoot.position.set(STATIONS.combat.x, 0.08, STATIONS.combat.z);
+  bossArenaRoot.visible = false;
+  biomeGroup.add(bossArenaRoot);
+
+  // Boss 1: Dark Wizard Bug (lvl-72)
+  const darkWizardGroup = new THREE.Group();
   const bossRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.68, 1.85, 8), flatMat(0x2e1065, { roughness: 0.8 }));
   bossRobe.position.y = 0.95;
   bossRobe.castShadow = true;
-  bossGroup.add(bossRobe);
+  darkWizardGroup.add(bossRobe);
   const bossTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.16, 8), flatMat(0xdc2626, { emissive: 0x991b1b, emissiveIntensity: 0.6 }));
   bossTrim.position.y = 1.62;
-  bossGroup.add(bossTrim);
+  darkWizardGroup.add(bossTrim);
   const bossHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), flatMat(0x1e1b4b));
   bossHead.position.y = 2.02;
-  bossGroup.add(bossHead);
+  darkWizardGroup.add(bossHead);
   const bossHat = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.92, 7), flatMat(0x1e1b4b));
   bossHat.position.y = 2.58;
-  bossGroup.add(bossHat);
+  darkWizardGroup.add(bossHat);
   for (const ex of [-0.12, 0.12]) {
     const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
     eye.position.set(ex, 2.05, 0.32);
-    bossGroup.add(eye);
+    darkWizardGroup.add(eye);
   }
   const bossStaff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.25, 6), flatMat(0x27190f));
   bossStaff.position.set(0.62, 1.2, 0.15);
-  bossGroup.add(bossStaff);
+  darkWizardGroup.add(bossStaff);
   const bossOrb = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.22, 0),
     flatMat(0xef4444, { emissive: 0xdc2626, emissiveIntensity: 1.6 })
   );
   bossOrb.position.set(0.62, 2.42, 0.15);
-  bossGroup.add(bossOrb);
-  const bossAura = createGlowSprite(0xc026d3, 3.8, 0.72);
-  bossAura.position.y = 1.6;
-  bossGroup.add(bossAura);
-  combat.add(bossGroup);
+  darkWizardGroup.add(bossOrb);
+  const dwAura = createGlowSprite(0xc026d3, 3.8, 0.72);
+  dwAura.position.y = 1.6;
+  darkWizardGroup.add(dwAura);
+  bossArenaRoot.add(darkWizardGroup);
 
+  // Boss 2: Bryophyta the Flaky Test (lvl-128) — Moss Giantess with vine antlers & mossy club
+  const bryoGroup = new THREE.Group();
+  bryoGroup.visible = false;
+  const mossDarkMat = flatMat(0x1e4620, { roughness: 0.92 });
+  const mossBrightMat = flatMat(0x4d7c0f, { roughness: 0.85 });
+  const barkMat = flatMat(0x4a3520, { roughness: 0.95 });
+  const bryoLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.0, 7), barkMat);
+  bryoLegs.position.y = 0.5;
+  bryoLegs.castShadow = true;
+  bryoGroup.add(bryoLegs);
+  const bryoTorso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78, 0), mossDarkMat);
+  bryoTorso.scale.set(1.15, 1.2, 0.85);
+  bryoTorso.position.y = 1.55;
+  bryoTorso.castShadow = true;
+  bryoGroup.add(bryoTorso);
+  for (const sx of [-0.78, 0.78]) {
+    const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), mossBrightMat);
+    sh.position.set(sx, 2.05, 0);
+    sh.castShadow = true;
+    bryoGroup.add(sh);
+  }
+  const bryoHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), barkMat);
+  bryoHead.position.y = 2.55;
+  bryoGroup.add(bryoHead);
+  for (const ex of [-0.14, 0.14]) {
+    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+    eye.position.set(ex, 2.58, 0.34);
+    bryoGroup.add(eye);
+    const antler = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.75, 5), mossBrightMat);
+    antler.position.set(ex * 2.2, 3.05, -0.02);
+    antler.rotation.z = ex < 0 ? 0.38 : -0.38;
+    bryoGroup.add(antler);
+  }
+  const bryoClub = new THREE.Group();
+  bryoClub.position.set(0.88, 1.75, 0.25);
+  const clubShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.75, 6), barkMat);
+  clubShaft.position.y = 0.2;
+  bryoClub.add(clubShaft);
+  const clubHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), mossBrightMat);
+  clubHead.position.y = 1.1;
+  bryoClub.add(clubHead);
+  bryoGroup.add(bryoClub);
+  const bryoSpores = [];
+  for (let i = 0; i < 4; i++) {
+    const sp = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.11, 0),
+      flatMat(0x4ade80, { emissive: 0x22c55e, emissiveIntensity: 1.5 })
+    );
+    bryoGroup.add(sp);
+    bryoSpores.push({ mesh: sp, angle: (i / 4) * Math.PI * 2 });
+  }
+  const bryoAura = createGlowSprite(0x22c55e, 4.1, 0.65);
+  bryoAura.position.y = 1.8;
+  bryoGroup.add(bryoAura);
+  bossArenaRoot.add(bryoGroup);
+
+  // Boss 3: Obor the Segfault Giant (lvl-106) — Hulking Hill Giant with spiked greatclub
+  const oborGroup = new THREE.Group();
+  oborGroup.visible = false;
+  const giantSkinMat = flatMat(0xb58d63, { roughness: 0.85 });
+  const giantTunicMat = flatMat(0x451a03, { roughness: 0.92 });
+  const ironSpikeMat = flatMat(0x64748b, { metalness: 0.78, roughness: 0.28 });
+  for (const lx of [-0.34, 0.34]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.95, 7), giantSkinMat);
+    leg.position.set(lx, 0.48, 0);
+    leg.castShadow = true;
+    oborGroup.add(leg);
+  }
+  const oborWaist = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.72, 0.62, 8), giantTunicMat);
+  oborWaist.position.y = 1.1;
+  oborWaist.castShadow = true;
+  oborGroup.add(oborWaist);
+  const oborChest = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.12, 0.88), giantSkinMat);
+  oborChest.position.y = 1.92;
+  oborChest.castShadow = true;
+  oborGroup.add(oborChest);
+  const oborHead = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.58), giantSkinMat);
+  oborHead.position.y = 2.74;
+  oborGroup.add(oborHead);
+  for (const hx of [-0.26, 0.26]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.52, 5), flatMat(0xe7e5e4));
+    horn.position.set(hx * 1.35, 3.12, 0.04);
+    horn.rotation.z = hx < 0 ? 0.52 : -0.52;
+    oborGroup.add(horn);
+    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+    eye.position.set(hx * 0.55, 2.78, 0.31);
+    oborGroup.add(eye);
+  }
+  const oborClub = new THREE.Group();
+  oborClub.position.set(0.95, 1.9, 0.28);
+  const oShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.95, 6), flatMat(0x5c3c22));
+  oShaft.position.y = 0.25;
+  oShaft.castShadow = true;
+  oborClub.add(oShaft);
+  for (let s = 0; s < 4; s++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 5), ironSpikeMat);
+    const a = (s / 4) * Math.PI * 2;
+    spike.position.set(Math.cos(a) * 0.2, 0.92, Math.sin(a) * 0.2);
+    spike.rotation.z = -Math.cos(a) * 1.2;
+    spike.rotation.x = Math.sin(a) * 1.2;
+    oborClub.add(spike);
+  }
+  oborGroup.add(oborClub);
+  const oborAura = createGlowSprite(0xf59e0b, 4.2, 0.66);
+  oborAura.position.y = 1.9;
+  oborGroup.add(oborAura);
+  bossArenaRoot.add(oborGroup);
+
+  // Boss 4: Elvarg the Prod Dragon (lvl-83) — Classic OSRS Green Dragon with flapping wings!
+  const elvargGroup = new THREE.Group();
+  elvargGroup.visible = false;
+  const dragGreenMat = flatMat(0x15803d, { roughness: 0.65, metalness: 0.15 });
+  const dragDarkMat = flatMat(0x14532d, { roughness: 0.72 });
+  const dragBellyMat = flatMat(0xd9f99d, { roughness: 0.8 });
+  const dragBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.84, 1.65), dragGreenMat);
+  dragBody.position.set(0, 1.35, -0.1);
+  dragBody.castShadow = true;
+  elvargGroup.add(dragBody);
+  const dragBelly = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.26, 1.48), dragBellyMat);
+  dragBelly.position.set(0, 0.96, -0.08);
+  elvargGroup.add(dragBelly);
+  const dragNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.95, 7), dragGreenMat);
+  dragNeck.position.set(0, 2.02, 0.65);
+  dragNeck.rotation.x = 0.42;
+  elvargGroup.add(dragNeck);
+  const dragHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.96), dragGreenMat);
+  dragHead.position.set(0, 2.46, 1.05);
+  dragHead.castShadow = true;
+  elvargGroup.add(dragHead);
+  for (const hx of [-0.22, 0.22]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.56, 5), flatMat(0xfef3c7));
+    horn.position.set(hx, 2.8, 0.72);
+    horn.rotation.x = -0.58;
+    elvargGroup.add(horn);
+    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    eye.position.set(hx * 1.05, 2.55, 1.35);
+    elvargGroup.add(eye);
+  }
+  const dragFire = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.2, 0),
+    flatMat(0xff6200, { emissive: 0xf97316, emissiveIntensity: 1.8 })
+  );
+  dragFire.position.set(0, 2.36, 1.6);
+  elvargGroup.add(dragFire);
+  const dragTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.45, 6), dragDarkMat);
+  dragTail.rotation.x = -Math.PI * 0.45;
+  dragTail.position.set(0, 1.15, -1.45);
+  elvargGroup.add(dragTail);
+  // Articulated flapping dragon wings
+  const makeWing = (side) => {
+    const piv = new THREE.Group();
+    piv.position.set(side * 0.48, 1.65, -0.05);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 1.05), dragDarkMat);
+    wing.position.set(side * 0.82, 0.12, -0.1);
+    wing.castShadow = true;
+    piv.add(wing);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.14), dragGreenMat);
+    edge.position.set(side * 0.82, 0.15, 0.42);
+    piv.add(edge);
+    return piv;
+  };
+  const elvargLeftWing = makeWing(-1);
+  const elvargRightWing = makeWing(1);
+  elvargGroup.add(elvargLeftWing, elvargRightWing);
+  const elvargAura = createGlowSprite(0xff6200, 4.4, 0.72);
+  elvargAura.position.set(0, 1.8, 0.2);
+  elvargGroup.add(elvargAura);
+  bossArenaRoot.add(elvargGroup);
+
+  const bossModels = {
+    'dark-wizard': darkWizardGroup,
+    bryophyta: bryoGroup,
+    obor: oborGroup,
+    elvarg: elvargGroup,
+  };
+  let activeBossId = 'dark-wizard';
+
+  // Movable Golden OSRS Loot Beam + Chest (drops wherever the boss was slain!)
+  const lootRoot = new THREE.Group();
+  lootRoot.position.set(STATIONS.combat.x, 0.04, STATIONS.combat.z);
+  biomeGroup.add(lootRoot);
   const lootBeam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.55, 8.2, 10, 1, true),
     new THREE.MeshBasicMaterial({
@@ -851,17 +1039,14 @@ export function buildBiome(scene) {
   );
   lootBeam.position.set(0, 4.15, 0);
   lootBeam.visible = false;
-  combat.add(lootBeam);
+  lootRoot.add(lootBeam);
   const lootChest = new THREE.Mesh(
     new THREE.BoxGeometry(0.52, 0.36, 0.38),
     flatMat(0xfacc15, { emissive: 0xd97706, emissiveIntensity: 0.9, metalness: 0.7 })
   );
   lootChest.position.set(0, 0.25, 0);
   lootChest.visible = false;
-  combat.add(lootChest);
-
-  tagInteractive(combat, { type: 'station', id: 'combat', name: STATIONS.combat.name });
-  biomeGroup.add(combat);
+  lootRoot.add(lootChest);
 
   // --- 8. Station: Stone-Walled Varrock Canal Dock (Idle Fishing) ---
   const pond = new THREE.Group();
@@ -1386,12 +1571,22 @@ export function buildBiome(scene) {
     getContextAnchor() {
       return new THREE.Vector3(CTX_X, 1.15 + visibleLayerCount * 0.095, CTX_Z);
     },
-    setBossState(active, failing = false, triggerLoot = false) {
+    setBossState(active, failing = false, triggerLoot = false, bossId = null, spot = null) {
       bossActive = active;
       bossFailing = failing;
-      bossGroup.visible = active;
-      dummyGroup.visible = !active;
+      if (bossId && bossModels[bossId]) activeBossId = bossId;
+      for (const [id, grp] of Object.entries(bossModels)) {
+        grp.visible = id === activeBossId;
+      }
+      const bx = spot ? spot.x : STATIONS.combat.x;
+      const bz = spot ? spot.z : STATIONS.combat.z;
+      bossArenaRoot.position.set(bx, 0.08, bz);
+      bossArenaRoot.visible = active;
+      // Only hide the SE Guard Dummy when a boss spawns directly on the SE Guard Arena!
+      const onArena = !spot || spot.id === 'arena';
+      dummyGroup.visible = !(active && onArena);
       if (triggerLoot) {
+        lootRoot.position.set(bx, 0.04, bz);
         lootBeamTimer = 3.2;
         lootBeam.visible = true;
         lootChest.visible = true;
@@ -1534,13 +1729,30 @@ export function buildBiome(scene) {
         animated.dummyGroup.rotation.set(0, 0, 0);
       }
 
-      // Dark Wizard Bug Boss idle hover & wobble when struck
+      // Active Varrock Boss animations (unique motion per boss + hit recoil!)
       if (bossActive) {
-        bossGroup.position.y = 0.12 + Math.sin(time * 3.2) * 0.14;
-        bossGroup.rotation.y = -Math.PI * 0.45 + Math.sin(time * 1.6) * 0.2;
-        bossGroup.rotation.z = Math.sin(time * 26) * 0.22 * animated.dummyWobble;
-        bossOrb.rotation.y = time * 3.0;
-        bossOrb.scale.setScalar(bossFailing ? 1.25 + Math.sin(time * 12) * 0.25 : 1.0);
+        const hover = activeBossId === 'elvarg' ? 0.25 + Math.sin(time * 3.8) * 0.2 : activeBossId === 'dark-wizard' ? 0.12 + Math.sin(time * 3.2) * 0.14 : Math.abs(Math.sin(time * 2.2)) * 0.06;
+        bossArenaRoot.position.y = 0.08 + hover;
+        bossArenaRoot.rotation.y = Math.sin(time * 1.4) * 0.28;
+        bossArenaRoot.rotation.z = Math.sin(time * 26) * 0.2 * animated.dummyWobble;
+
+        if (activeBossId === 'dark-wizard') {
+          bossOrb.rotation.y = time * 3.0;
+          bossOrb.scale.setScalar(bossFailing ? 1.28 + Math.sin(time * 12) * 0.25 : 1.0);
+        } else if (activeBossId === 'bryophyta') {
+          bryoClub.rotation.x = Math.sin(time * 3.2) * 0.35;
+          for (const sp of bryoSpores) {
+            const a = sp.angle + time * 1.8;
+            sp.mesh.position.set(Math.cos(a) * 1.25, 1.8 + Math.sin(time * 3.5 + sp.angle) * 0.35, Math.sin(a) * 1.25);
+          }
+        } else if (activeBossId === 'obor') {
+          oborClub.rotation.x = Math.sin(time * 2.8) * 0.45 - 0.15;
+        } else if (activeBossId === 'elvarg') {
+          const flap = Math.sin(time * 6.8) * 0.55;
+          elvargLeftWing.rotation.z = flap;
+          elvargRightWing.rotation.z = -flap;
+          dragFire.scale.setScalar(bossFailing ? 1.45 + Math.sin(time * 14) * 0.35 : 0.85 + Math.sin(time * 7) * 0.2);
+        }
       }
       if (lootBeamTimer > 0) {
         lootBeamTimer = Math.max(0, lootBeamTimer - dt);

@@ -123,6 +123,92 @@ export const STATIONS = {
   },
 };
 
+export const BOSS_CATALOG = [
+  {
+    id: 'dark-wizard',
+    name: 'Dark Wizard Bug',
+    level: 72,
+    color: '#c026d3',
+    sparkHex: 0xc026d3,
+    anchorY: 3.15,
+    loot: 'Rune Scimitar & Clean Diff',
+  },
+  {
+    id: 'bryophyta',
+    name: 'Bryophyta the Flaky Test',
+    level: 128,
+    color: '#22c55e',
+    sparkHex: 0x4ade80,
+    anchorY: 3.45,
+    loot: "Bryophyta's Essence (Zero Flakes)",
+  },
+  {
+    id: 'obor',
+    name: 'Obor the Segfault Giant',
+    level: 106,
+    color: '#f59e0b',
+    sparkHex: 0xf59e0b,
+    anchorY: 3.55,
+    loot: 'Hill Giant Club (Memory Safe)',
+  },
+  {
+    id: 'elvarg',
+    name: 'Elvarg the Prod Dragon',
+    level: 83,
+    color: '#f97316',
+    sparkHex: 0xff6200,
+    anchorY: 3.5,
+    loot: 'Anti-Dragon Shield (Prod Green)',
+  },
+];
+
+export const BOSS_SPAWN_SPOTS = [
+  {
+    id: 'arena',
+    name: 'SE Guard Arena',
+    x: 6.6,
+    z: 4.5,
+    standOffsets: [
+      { x: -1.7, z: -0.6 },
+      { x: -1.6, z: 0.9 },
+      { x: 0.2, z: -1.75 },
+    ],
+  },
+  {
+    id: 'palace',
+    name: 'Palace Courtyard',
+    x: 0.0,
+    z: -3.2,
+    standOffsets: [
+      { x: -1.75, z: 1.35 },
+      { x: 1.75, z: 1.35 },
+      { x: 0.0, z: 2.05 },
+    ],
+  },
+  {
+    id: 'south',
+    name: 'South Varrock Gate',
+    x: 2.2,
+    z: 7.5,
+    standOffsets: [
+      { x: -1.7, z: -0.95 },
+      { x: 1.7, z: -0.95 },
+      { x: 0.0, z: -1.9 },
+    ],
+  },
+  {
+    id: 'west',
+    name: 'West Smithy Courtyard',
+    x: -5.8,
+    z: 1.1,
+    standOffsets: [
+      { x: 1.75, z: 0.45 },
+      { x: 1.65, z: -0.95 },
+      { x: 0.1, z: 1.85 },
+    ],
+  },
+];
+
 export function mapToolToActivity(toolName = '', status = 'busy') {
   const tool = String(toolName || '').toLowerCase();
 

@@ -178,14 +178,14 @@ export class EffectsManager {
         : `${ch.agent.name} (lvl-${ch.agent.level})`;
     }
 
-    // Optional Boss HP Bar overlay above Varrock Dark Wizard Bug Boss
+    // Optional Boss HP Bar overlay above active Varrock Boss
     let bossDom = document.getElementById('boss-overlay');
     if (bossInfo && bossInfo.active) {
       if (!bossDom) {
         bossDom = document.createElement('div');
         bossDom.id = 'boss-overlay';
         bossDom.className = 'overhead-wrap';
-        bossDom.innerHTML = `<div class="boss-tag">Dark Wizard Bug (lvl-72)</div><div class="overhead-bar boss-bar"><div class="overhead-bar-fill" id="boss-hp-fill"></div></div>`;
+        bossDom.innerHTML = `<div class="boss-tag" id="boss-tag-text">Dark Wizard Bug (lvl-72)</div><div class="overhead-bar boss-bar"><div class="overhead-bar-fill" id="boss-hp-fill"></div></div>`;
         this.overlayLayer.appendChild(bossDom);
       }
       const bpt = this.project(bossInfo.anchor, camera, viewportEl);
@@ -193,6 +193,11 @@ export class EffectsManager {
         bossDom.style.display = 'flex';
         bossDom.style.left = `${bpt.x}px`;
         bossDom.style.top = `${bpt.y}px`;
+        const tag = document.getElementById('boss-tag-text');
+        if (tag) {
+          tag.textContent = bossInfo.label || 'Dark Wizard Bug (lvl-72)';
+          if (bossInfo.color) tag.style.borderColor = bossInfo.color;
+        }
         const fill = document.getElementById('boss-hp-fill');
         if (fill) {
           fill.style.width = `${Math.max(0, Math.min(100, bossInfo.hpPct))}%`;

@@ -15,7 +15,7 @@ Watch your **OpenCode** and **Google Antigravity (`agy` CLI / App / IDE)** agent
 | Thinking / `PreInvocation` | Channeling at **Aubury's Rune Circle** (+Runecrafting XP) |
 | `read`, `view_file`, `grep`, `glob`, `search_web`, `find_by_name` | Mining Runite & Adamant ore at **Varrock East Mine** (+Mining XP) |
 | `edit`, `edit_file`, `write`, `write_file`, `replace_file_content`, `apply_patch` | Smithing at **Horvik's Smithy & Anvil** (+Smithing XP) |
-| `bash`, `run_command`, tests / sanitizers | Fighting the **Dark Wizard Bug Boss (lvl-72)** at the SE Combat Arena (hitsplats + golden OSRS loot beam on win!) |
+| `bash`, `run_command`, tests / sanitizers | Fighting 4 rotating OSRS bosses (**Dark Wizard Bug**, **Bryophyta the Flaky Test**, **Obor the Segfault Giant**, **Elvarg the Prod Dragon**) across 4 Varrock clearings (hitsplats + unique golden OSRS loot drops!) |
 | `invoke_subagent` / subagent handoff | Summoning at Aubury's Circle + **Flying Varrock Messenger Owl** to the spawned subagent |
 | Permission prompt / `ask_question` | Waving by the **Varrock Square Bonfire** with `"Awaiting your approval!"` + tab-back chime & title flash |
 | High context window (`≥60%` / `≥80%`) | **Varrock Scribe's Desk** east of the bonfire piles up parchment scrolls & leather logbooks, overflows onto the cobblestones, sways, and flashes `"📜 Context 85% — /compact!"` (clears in a golden sparkle burst on `/compact`) |

@@ -348,8 +348,12 @@ export class AgentCharacter {
     }
 
     const st = STATIONS[activity.station] || STATIONS.campfire;
-    const offset = st.standOffsets[this.slotIndex % st.standOffsets.length];
-    this.target.set(st.x + offset.x, 0.04, st.z + offset.z);
+    const combatSpot = activity.station === 'combat' && meta.bossSpot ? meta.bossSpot : null;
+    const offsets = combatSpot ? combatSpot.standOffsets : st.standOffsets;
+    const offset = offsets[this.slotIndex % offsets.length];
+    const baseX = combatSpot ? combatSpot.x : st.x;
+    const baseZ = combatSpot ? combatSpot.z : st.z;
+    this.target.set(baseX + offset.x, 0.04, baseZ + offset.z);
 
     // For Woodcutting, face the specific Varrock tree assigned to this slot!
     const treeCenters = [
@@ -362,7 +366,7 @@ export class AgentCharacter {
       const tc = treeCenters[this.slotIndex % treeCenters.length];
       this.lookTarget.set(tc[0], 0, tc[1]);
     } else {
-      this.lookTarget.set(st.x, 0, st.z);
+      this.lookTarget.set(baseX, 0, baseZ);
     }
 
     this.bodyPivot.visible = true;
