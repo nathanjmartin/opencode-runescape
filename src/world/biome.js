@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATIONS } from '../state/mapping.js';
+import { STATIONS, OSRS_CITIES } from '../state/mapping.js';
 import { createWorldTextures } from './textures.js';
 
 function flatMat(color, opts = {}) {
@@ -180,6 +180,7 @@ export function buildBiome(scene) {
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = [];
+  const terrainKinds = [];
   const color = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -207,15 +208,19 @@ export function buildBiome(scene) {
       (Math.abs(x) < 5.2 && Math.abs(z - 1.4) < 4.9 && !inPlaza);
 
     if (pondDist < 3.4) {
+      terrainKinds.push('pondBed');
       color.setHex(0x6d685e);
     } else if (onBorderTrim) {
+      terrainKinds.push('trim');
       color.setHex(0x9a958b);
     } else if (inPlaza || onAvenue) {
-      const tile = ((Math.floor(x * 1.4) + Math.floor(z * 1.4)) & 1) ? 0x8d8980 : 0x7e7a71;
-      color.setHex(tile);
+      const alt = ((Math.floor(x * 1.4) + Math.floor(z * 1.4)) & 1) === 1;
+      terrainKinds.push(alt ? 'plazaA' : 'plazaB');
+      color.setHex(alt ? 0x8d8980 : 0x7e7a71);
     } else {
-      const grass = ((Math.floor(x) + Math.floor(z)) & 1) ? 0x4f7f30 : 0x457128;
-      color.setHex(grass);
+      const alt = ((Math.floor(x) + Math.floor(z)) & 1) === 1;
+      terrainKinds.push(alt ? 'grassA' : 'grassB');
+      color.setHex(alt ? 0x4f7f30 : 0x457128);
     }
     colors.push(color.r, color.g, color.b);
   }
@@ -284,7 +289,10 @@ export function buildBiome(scene) {
   keepRoof.rotation.y = Math.PI / 4;
   keepRoof.castShadow = true;
   palace.add(keepRoof);
-  const keepFlag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.06), flatMat(0xdc2626));
+  const keepFlagMat = flatMat(0xdc2626);
+  const castleBannerMat = flatMat(0x1d4ed8, { roughness: 0.7 });
+  const castleStripeMat = flatMat(0xfacc15, { metalness: 0.5 });
+  const keepFlag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.06), keepFlagMat);
   keepFlag.position.set(0.55, 10.6, -1.6);
   palace.add(keepFlag);
   animated.banners.push({ mesh: keepFlag, phase: 2.2 });
@@ -369,15 +377,15 @@ export function buildBiome(scene) {
     const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 5), flatMat(0xeab308, { metalness: 0.8 }));
     finial.position.set(side * 3.55, 9.95, 0.3);
     palace.add(finial);
-    const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.05), flatMat(0x1d4ed8));
+    const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.05), castleBannerMat);
     pennant.position.set(side * 3.55 + 0.42, 10.25, 0.3);
     palace.add(pennant);
     animated.banners.push({ mesh: pennant, phase: side * 1.5 });
 
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.06), flatMat(0x1d4ed8, { roughness: 0.7 }));
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.06), castleBannerMat);
     banner.position.set(side * 3.55, 3.7, 2.06);
     palace.add(banner);
-    const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.08), flatMat(0xfacc15, { metalness: 0.5 }));
+    const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.08), castleStripeMat);
     goldStripe.position.set(side * 3.55, 3.7, 2.07);
     palace.add(goldStripe);
     animated.banners.push({ mesh: banner, phase: side });
@@ -1543,8 +1551,152 @@ export function buildBiome(scene) {
   tagInteractive(contextDesk, { type: 'station', id: 'context', name: 'Context Scroll Stack' });
   biomeGroup.add(contextDesk);
 
+  // --- 15. City-Specific Iconic Props (Kourend 5 Houses, Prifddinas Crystal Spires, Morytania Gothic Stones) ---
+  const kourendProps = new THREE.Group();
+  kourendProps.visible = false;
+  // 5 Great Kourend House banners across the castle walls: Arceuus, Hosidius, Lovakengj, Piscarilius, Shayzien
+  const houseColors = [
+    [-9.6, 0x7c3aed], // Arceuus (violet)
+    [-6.6, 0x22c55e], // Hosidius (green)
+    [0.0, 0xf97316],  // Lovakengj (orange)
+    [6.6, 0x06b6d4],  // Piscarilius (cyan)
+    [9.6, 0xdc2626],  // Shayzien (crimson)
+  ];
+  for (const [hx, col] of houseColors) {
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.35, 0.08), flatMat(col, { emissive: col, emissiveIntensity: 0.2 }));
+    hb.position.set(hx, 2.65, -11.55);
+    kourendProps.add(hb);
+  }
+  biomeGroup.add(kourendProps);
+
+  const prifProps = new THREE.Group();
+  prifProps.visible = false;
+  const crystalSpireMat = flatMat(0x67e8f9, {
+    emissive: 0x06b6d4,
+    emissiveIntensity: 0.65,
+    transparent: true,
+    opacity: 0.88,
+    roughness: 0.15,
+    metalness: 0.35,
+  });
+  for (const [cx, cz, ch] of [[-5.6, -8.5, 4.8], [5.6, -8.5, 4.8], [-5.2, 6.2, 3.6], [5.2, 6.2, 3.6]]) {
+    const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalSpireMat);
+    sp.scale.set(0.75, ch / 1.2, 0.75);
+    sp.position.set(cx, ch * 0.5, cz);
+    sp.castShadow = true;
+    prifProps.add(sp);
+  }
+  biomeGroup.add(prifProps);
+
+  const morytaniaProps = new THREE.Group();
+  morytaniaProps.visible = false;
+  const graveMat = flatMat(0x3a3742, { roughness: 0.95 });
+  for (const [gx, gz, ry] of [[-4.8, -5.8, 0.25], [4.8, -5.8, -0.3], [-4.5, 6.6, 0.4], [5.0, 7.2, -0.2], [8.8, 1.5, -0.45]]) {
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.25, 0.22), graveMat);
+    stone.position.set(gx, 0.62, gz);
+    stone.rotation.y = ry;
+    stone.rotation.z = (ry > 0 ? 0.08 : -0.07);
+    stone.castShadow = true;
+    morytaniaProps.add(stone);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.22, 8), graveMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(gx, 1.24, gz);
+    cap.rotation.z = ry;
+    morytaniaProps.add(cap);
+  }
+  biomeGroup.add(morytaniaProps);
+
+  // Cache original tree foliage colors once so city tints can be cleanly restored
+  const foliageMeshes = [];
+  for (const t of animated.trees) {
+    t.group.traverse((child) => {
+      if (child.isMesh && child.material && child.material.color) {
+        const hex = child.material.color.getHex();
+        // Skip brown trunks; capture leafy canopies
+        if (child.position.y > 1.35) {
+          foliageMeshes.push({ mesh: child, baseHex: hex });
+        }
+      }
+    });
+  }
+
+  let currentCity = OSRS_CITIES[0];
+  function applyCity(cityId) {
+    const city = OSRS_CITIES.find((c) => c.id === cityId) || OSRS_CITIES[0];
+    currentCity = city;
+
+    // 1. Re-color terrain vertices cleanly
+    const colAttr = terrainGeo.attributes.color;
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < terrainKinds.length; i++) {
+      tmpCol.setHex(city[terrainKinds[i]] ?? city.grassA);
+      colAttr.setXYZ(i, tmpCol.r, tmpCol.g, tmpCol.b);
+    }
+    colAttr.needsUpdate = true;
+
+    // 2. Architecture, roofs, plaster, timber & banners
+    stoneMat.color.setHex(city.stone);
+    darkStoneMat.color.setHex(city.darkStone);
+    roofMat.color.setHex(city.roof);
+    plasterMat.color.setHex(city.plaster);
+    timberMat.color.setHex(city.timber);
+    castleBannerMat.color.setHex(city.banner);
+    castleStripeMat.color.setHex(city.bannerStripe);
+    keepFlagMat.color.setHex(city.keepFlag);
+
+    // 3. Water shader uniforms
+    for (const wm of animated.waterMats) {
+      wm.uniforms.uDeep.value.setHex(city.waterDeep);
+      wm.uniforms.uShallow.value.setHex(city.waterShallow);
+      wm.uniforms.uFoam.value.setHex(city.waterFoam);
+    }
+
+    // 4. Central Bonfire magical fire colors (orange / soulfire purple / crystal cyan / ectoplasm green!)
+    emberBed.material.color.setHex(city.fireOuter);
+    emberBed.material.emissive.setHex(city.fireOuter);
+    if (animated.bonfireLight) animated.bonfireLight.color.setHex(city.fireLight);
+    animated.bonfireFlames.forEach((bf, i) => {
+      const colHex = i === 1 ? city.fireCore : i % 2 === 0 ? city.fireOuter : city.fireMid;
+      bf.mesh.material.color.setHex(colHex);
+      bf.mesh.material.emissive.setHex(colHex);
+    });
+    animated.bonfireEmbers.forEach((be, i) => {
+      const colHex = i % 3 === 0 ? city.fireCore : city.fireOuter;
+      be.mesh.material.color.setHex(colHex);
+      be.mesh.material.emissive.setHex(colHex);
+    });
+
+    // 5. Altar arcane crystal & beam accent
+    if (animated.altarCrystal) {
+      animated.altarCrystal.material.color.setHex(city.altar);
+      animated.altarCrystal.material.emissive.setHex(city.altar);
+    }
+    if (animated.altarBeam) animated.altarBeam.material.color.setHex(city.altar);
+    if (animated.altarLight) animated.altarLight.color.setHex(city.altar);
+
+    // 6. Tree foliage tint (or restore authentic 6-species Varrock palette)
+    const tint = city.foliageTint ? new THREE.Color(city.foliageTint) : null;
+    for (const f of foliageMeshes) {
+      tmpCol.setHex(f.baseHex);
+      if (tint) tmpCol.lerp(tint, 0.58);
+      f.mesh.material.color.copy(tmpCol);
+    }
+
+    // 7. City-specific 3D props
+    kourendProps.visible = city.id === 'kourend';
+    prifProps.visible = city.id === 'prifddinas';
+    morytaniaProps.visible = city.id === 'morytania';
+    return city;
+  }
+
   return {
     group: biomeGroup,
+    setCity(cityId) {
+      return applyCity(cityId);
+    },
+    getCity() {
+      return currentCity;
+    },
     setWeather(mode) {
       applyWeather(mode);
     },

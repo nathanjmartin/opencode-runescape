@@ -26,13 +26,14 @@
       <!-- Top-Left Compact Status Pill -->
       <header id="top-bar">
         <div class="brand-stone">
-          <span class="brand-title">GielinorCode</span>
+          <span id="brand-city-title" class="brand-title">Varrock Square</span>
           <span id="conn-badge" class="badge badge-demo">Demo Mode</span>
         </div>
         <div class="stat-stone" id="xp-total-box" title="Total session XP earned by your agents">
           <span class="stat-label">TOTAL XP</span>
           <span id="total-xp-value" class="stat-val">0</span>
         </div>
+        <button id="city-btn" class="stone-btn" title="Teleport to another OSRS city (C)">City: Varrock</button>
         <button id="follow-btn" class="stone-btn" title="Follow selected agent (F / Tab / 1-4)">Follow: Off</button>
         <button id="autofollow-btn" class="stone-btn" title="Automatically follow whichever agent is active (A)">Auto-Follow</button>
         <button id="atmo-btn" class="stone-btn" title="Cycle 117 HD lighting & Real Clock Sync (Space)">Golden Hour</button>
@@ -68,7 +69,7 @@
       <section id="chatbox" aria-label="Agent activity log">
         <div class="chatbox-header">
           <span>Activity Log</span>
-          <span class="chatbox-hint">Right-click to Examine · 1-4 Follow · W Weather · M SFX · B Music</span>
+          <span class="chatbox-hint">Right-click Examine · 1-4 Follow · C City · W Weather · M SFX · B Music</span>
         </div>
         <div id="chat-lines"></div>
       </section>
@@ -84,6 +85,17 @@
 
         <!-- Tab 1: Roster & Demo Controls -->
         <div class="tab-pane" id="tab-agents">
+          <div class="panel-section">
+            <div class="section-title">Teleport Realm (C)</div>
+            <div class="city-grid" id="city-picker">
+              <button class="stone-btn small active" data-city="varrock">Varrock</button>
+              <button class="stone-btn small" data-city="lumbridge">Lumbridge</button>
+              <button class="stone-btn small" data-city="kourend">Kourend</button>
+              <button class="stone-btn small" data-city="prifddinas">Prifddinas</button>
+              <button class="stone-btn small" data-city="morytania">Morytania</button>
+            </div>
+          </div>
+
           <div class="panel-section">
             <div class="section-title">Configured Agents</div>
             <div id="agent-list" class="agent-list"></div>

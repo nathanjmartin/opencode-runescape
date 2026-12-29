@@ -74,6 +74,7 @@ google-chrome --app=http://127.0.0.1:4196
 ```
 
 ### Controls & Features
+- **`C` / Teleport Realm**: Switch live between **5 iconic OSRS cities** — **Varrock Square**, **Lumbridge Castle**, **Kourend Castle** (with 5 House banners & Arceuus purple soulfire), **Prifddinas** (Elven crystal spires & cyan flame), and **Morytania** (Darkmeyer gothic keep, gravestones & Ectofuntus green fire).
 - **`1`–`4` / Click agent card / `Tab`**: Lock third-person **Follow-Cam** onto a hero.
 - **`A` / Auto-Follow**: Glide automatically to whichever agent just became active.
 - **`W` / Weather**: Cycle **Clear**, **Snow** (with melted bonfire ring), and **Rain**.

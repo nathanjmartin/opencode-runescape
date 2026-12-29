@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildBiome } from './world/biome.js';
 import { AgentCharacter } from './world/character.js';
 import { EffectsManager } from './world/effects.js';
-import { STATIONS, BOSS_CATALOG, BOSS_SPAWN_SPOTS, mapToolToActivity, getExamineLine } from './state/mapping.js';
+import { STATIONS, BOSS_CATALOG, BOSS_SPAWN_SPOTS, OSRS_CITIES, mapToolToActivity, getExamineLine } from './state/mapping.js';
 import { ROSTER_PRESETS, DemoSimulator } from './state/simulator.js';
 import { SkillTracker } from './state/skills.js';
 import { SoundEngine } from './audio/sfx.js';
@@ -16,6 +16,8 @@ const overlayLayer = document.getElementById('overlay-layer');
 const xpDropLayer = document.getElementById('xp-drop-layer');
 const hoverHint = document.getElementById('hover-hint');
 const connBadge = document.getElementById('conn-badge');
+const brandCityTitle = document.getElementById('brand-city-title');
+const cityBtn = document.getElementById('city-btn');
 const totalXpValue = document.getElementById('total-xp-value');
 const orbActive = document.getElementById('orb-active');
 const orbTotal = document.getElementById('orb-total');
@@ -255,22 +257,62 @@ function resolveAtmosphere(index) {
   return { preset: ATMOSPHERES[2], label: `Clock (${hr}:00)` };
 }
 
+let currentCityIndex = 0;
+let currentCity = OSRS_CITIES[0];
+
 function applyAtmosphere(index) {
   atmoIndex = index % ATMOSPHERES.length;
   const { preset: a, label } = resolveAtmosphere(atmoIndex);
   scene.background.setHex(a.sky);
   scene.fog.color.setHex(a.fog);
+  if (currentCity.skyTint) {
+    scene.background.lerp(new THREE.Color(currentCity.skyTint), currentCity.id === 'morytania' ? 0.72 : 0.42);
+  }
+  if (currentCity.fogTint) {
+    scene.fog.color.lerp(new THREE.Color(currentCity.fogTint), currentCity.id === 'morytania' ? 0.72 : 0.42);
+  }
   hemi.color.setHex(a.hemiSky);
   hemi.groundColor.setHex(a.hemiGround);
-  hemi.intensity = a.hemiInt;
+  hemi.intensity = currentCity.id === 'morytania' ? a.hemiInt * 0.75 : a.hemiInt;
   sun.color.setHex(a.sunCol);
-  sun.intensity = a.sunInt;
+  sun.intensity = currentCity.id === 'morytania' ? a.sunInt * 0.65 : a.sunInt;
   sun.position.set(...a.sunPos);
   renderer.toneMappingExposure = a.exposure;
   biome.setAtmosphere(a.key);
   atmoBtn.textContent = label;
 }
-applyAtmosphere(0);
+
+function selectCity(cityId, silent = false) {
+  const idx = OSRS_CITIES.findIndex((c) => c.id === cityId);
+  currentCityIndex = idx >= 0 ? idx : 0;
+  currentCity = biome.setCity(OSRS_CITIES[currentCityIndex].id);
+  applyAtmosphere(atmoIndex);
+  if (brandCityTitle) brandCityTitle.textContent = currentCity.name;
+  if (cityBtn) cityBtn.textContent = `City: ${currentCity.shortName}`;
+  document.querySelectorAll('[data-city]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.city === currentCity.id);
+  });
+  try {
+    localStorage.setItem('gielinorcode_city', currentCity.id);
+  } catch {
+    // ignore storage errors
+  }
+  if (!silent) {
+    effects.spawnBurst(new THREE.Vector3(0, 1.5, 1.6), 0x38bdf8, 18, 3.6);
+    effects.spawnBurst(new THREE.Vector3(0, 2.2, 1.6), 0xfacc15, 10, 2.8);
+    sfx.playHandoff();
+    addChatLine(
+      `<span class="chat-xp">✨ Teleported to <b>${currentCity.name}</b> (${currentCity.subtitle})!</span>`
+    );
+  }
+}
+
+try {
+  const savedCity = localStorage.getItem('gielinorcode_city');
+  selectCity(savedCity || 'varrock', true);
+} catch {
+  selectCity('varrock', true);
+}
 setInterval(() => {
   if (ATMOSPHERES[atmoIndex].key === 'clock') applyAtmosphere(atmoIndex);
 }, 60_000);
@@ -851,17 +893,17 @@ function drawMinimap() {
   const scale = 4.5;
 
   minimapCtx.clearRect(0, 0, w, h);
-  minimapCtx.fillStyle = '#335c24';
+  minimapCtx.fillStyle = currentCity.miniGrass || '#335c24';
   minimapCtx.fillRect(0, 0, w, h);
 
-  // Varrock cobblestone square & avenues
-  minimapCtx.fillStyle = '#8b877d';
+  // City cobblestone square & avenues
+  minimapCtx.fillStyle = currentCity.miniPlaza || '#8b877d';
   minimapCtx.fillRect(cx - 21, cy - 13, 42, 38);
   minimapCtx.fillRect(cx - 8, cy - 54, 16, 102);
   minimapCtx.fillRect(cx - 48, cy - 1, 96, 13);
 
-  // Canal pond
-  minimapCtx.fillStyle = '#25709b';
+  // Canal / river pond
+  minimapCtx.fillStyle = currentCity.miniWater || '#25709b';
   minimapCtx.beginPath();
   minimapCtx.arc(cx + STATIONS.pond.x * scale, cy + STATIONS.pond.z * scale, 11, 0, Math.PI * 2);
   minimapCtx.fill();
@@ -984,6 +1026,14 @@ if (musicVolEl) {
 renderMusicPlayer();
 
 atmoBtn.addEventListener('click', () => applyAtmosphere(atmoIndex + 1));
+if (cityBtn) {
+  cityBtn.addEventListener('click', () => {
+    selectCity(OSRS_CITIES[(currentCityIndex + 1) % OSRS_CITIES.length].id);
+  });
+}
+document.querySelectorAll('[data-city]').forEach((btn) => {
+  btn.addEventListener('click', () => selectCity(btn.dataset.city));
+});
 
 // OSRS Panel Tab Switching (Agents / Skills / Quest / Music)
 document.querySelectorAll('.osrs-tab').forEach((tab) => {
@@ -994,7 +1044,7 @@ document.querySelectorAll('.osrs-tab').forEach((tab) => {
   });
 });
 
-// Keyboard shortcuts: 1-4 follow agent, Tab cycle, F follow, A auto-follow, W weather, M SFX, B Music, Space lighting, Esc overview
+// Keyboard shortcuts: 1-4 follow agent, Tab cycle, C city, F follow, A auto-follow, W weather, M SFX, B Music, Space lighting, Esc overview
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const ids = Array.from(characters.keys());
@@ -1006,6 +1056,8 @@ window.addEventListener('keydown', (e) => {
     if (ids.length === 0) return;
     const cur = ids.indexOf(followAgentId || selectedAgentId);
     startFollowing(ids[(cur + 1) % ids.length], true);
+  } else if (e.key.toLowerCase() === 'c') {
+    selectCity(OSRS_CITIES[(currentCityIndex + 1) % OSRS_CITIES.length].id);
   } else if (e.key.toLowerCase() === 'f') {
     followBtn.click();
   } else if (e.key.toLowerCase() === 'a') {
