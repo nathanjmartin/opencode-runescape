@@ -16,7 +16,7 @@ import fs from 'node:fs';
 const PORT = Number(process.env.GIELINOR_PORT || 4196);
 const BRIDGE_URL = `http://127.0.0.1:${PORT}/api/ingest`;
 const SUBAGENT_COLORS = ['#22c55e', '#f97316', '#a855f7', '#eab308', '#f43f5e'];
-const TRANSCRIPT_HIGH_BYTES = Math.max(50_000, Number(process.env.GIELINOR_AGY_CONTEXT_BYTES || 450_000));
+const TRANSCRIPT_HIGH_BYTES = Math.max(30_000, Number(process.env.GIELINOR_AGY_CONTEXT_BYTES || 180_000));
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -38,21 +38,24 @@ function sanitizeTool(name) {
 
 function estimateContextPct(event) {
   // Uses ONLY file byte size via statSync (never reads or forwards transcript content or path)
+  let bytePct = 0;
   if (typeof event?.transcriptPath === 'string' && event.transcriptPath) {
     try {
       const size = fs.statSync(event.transcriptPath).size;
-      if (Number.isFinite(size) && size >= 0) {
-        return Math.min(100, Math.max(2, Math.round((size / TRANSCRIPT_HIGH_BYTES) * 100)));
+      if (Number.isFinite(size) && size > 0) {
+        const denom = event.transcriptPath.includes('transcript_full')
+          ? TRANSCRIPT_HIGH_BYTES * 3
+          : TRANSCRIPT_HIGH_BYTES;
+        bytePct = Math.min(100, Math.max(2, Math.round((size / denom) * 100)));
       }
     } catch {
       // fall back to step count below
     }
   }
   const steps = Number(event?.stepIdx ?? event?.initialNumSteps ?? event?.invocationNum ?? 0);
-  if (Number.isFinite(steps) && steps > 0) {
-    return Math.min(100, Math.max(4, Math.round(steps * 2.5)));
-  }
-  return undefined;
+  const stepPct = Number.isFinite(steps) && steps > 0 ? Math.min(100, Math.max(2, Math.round(steps * 2.5))) : 0;
+  const best = Math.max(bytePct, stepPct);
+  return best > 0 ? best : undefined;
 }
 
 function deriveAgentIdentity(event) {

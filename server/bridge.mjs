@@ -265,6 +265,7 @@ function sanitizeEvent(raw) {
 let roster = discoverConfiguredAgents();
 const agentStates = new Map();
 let contextPct = 0;
+let hasExactContext = false;
 const sseClients = new Set();
 
 function broadcast(payload) {
@@ -444,7 +445,19 @@ const server = http.createServer((req, res) => {
         const parsed = JSON.parse(body || '{}');
         const evt = sanitizeEvent(parsed);
         if (typeof evt.contextPct === 'number') {
+          hasExactContext = true;
           contextPct = evt.contextPct;
+        } else if (evt.type === 'session.compacted') {
+          contextPct = 12;
+          evt.contextPct = contextPct;
+        } else if (!hasExactContext && evt.type !== 'roster' && evt.type !== 'context.update') {
+          if (evt.type === 'tool.before' || (evt.status === 'busy' && evt.tool)) {
+            contextPct = Math.min(92, contextPct + 3);
+            evt.contextPct = contextPct;
+          } else if (evt.status === 'thinking' && evt.type === 'agent.activity') {
+            contextPct = Math.min(92, contextPct + 4);
+            evt.contextPct = contextPct;
+          }
         }
         if (evt.type === 'roster' && evt.agents.length > 0) {
           usedDefaultBuildFallback = false;
