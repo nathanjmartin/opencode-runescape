@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATIONS, inferArchetype } from '../state/mapping.js';
+import { STATIONS, ACTIVE_LAYOUT, inferArchetype } from '../state/mapping.js';
 
 function flatMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
@@ -355,14 +355,9 @@ export class AgentCharacter {
     const baseZ = combatSpot ? combatSpot.z : st.z;
     this.target.set(baseX + offset.x, 0.04, baseZ + offset.z);
 
-    // For Woodcutting, face the specific Varrock tree assigned to this slot!
-    const treeCenters = [
-      [-10.0, -8.2], // Yew
-      [10.4, -7.8],  // Magic
-      [-9.8, 7.4],   // Willow
-      [10.8, 8.6],   // Maple
-    ];
-    if (activity.station === 'woodcut') {
+    // For Woodcutting, face the active city's tree assigned to this slot!
+    const treeCenters = ACTIVE_LAYOUT.treeCenters;
+    if (activity.station === 'woodcut' && treeCenters.length > 0) {
       const tc = treeCenters[this.slotIndex % treeCenters.length];
       this.lookTarget.set(tc[0], 0, tc[1]);
     } else {
@@ -381,6 +376,25 @@ export class AgentCharacter {
     else if (activity.anim === 'chop') this.tools.hatchet.visible = true;
   }
 
+  relocateForCity(bossSpot = null) {
+    const st = STATIONS[this.state.station] || STATIONS.campfire;
+    const combatSpot = this.state.station === 'combat' && bossSpot ? bossSpot : null;
+    const offsets = combatSpot ? combatSpot.standOffsets : st.standOffsets;
+    const offset = offsets[this.slotIndex % offsets.length];
+    const baseX = combatSpot ? combatSpot.x : st.x;
+    const baseZ = combatSpot ? combatSpot.z : st.z;
+    this.target.set(baseX + offset.x, 0.04, baseZ + offset.z);
+    this.pos.copy(this.target);
+    this.group.position.copy(this.pos);
+    if (this.state.station === 'woodcut' && ACTIVE_LAYOUT.treeCenters.length > 0) {
+      const tc = ACTIVE_LAYOUT.treeCenters[this.slotIndex % ACTIVE_LAYOUT.treeCenters.length];
+      this.lookTarget.set(tc[0], 0, tc[1]);
+    } else {
+      this.lookTarget.set(baseX, 0, baseZ);
+    }
+    this.homeRoofAnchor = ACTIVE_LAYOUT.cottages[this.slotIndex % ACTIVE_LAYOUT.cottages.length]?.roof || null;
+  }
+
   addXp(amount) {
     if (!amount) return false;
     this.agent.xp += amount;
@@ -392,6 +406,8 @@ export class AgentCharacter {
 
   getOverheadAnchor() {
     if (this.isSleepingInside) {
+      const roof = ACTIVE_LAYOUT.cottages[this.slotIndex % ACTIVE_LAYOUT.cottages.length]?.roof;
+      if (roof) return new THREE.Vector3(roof.x, 5.3, roof.z);
       return new THREE.Vector3(this.pos.x + (this.pos.x < 0 ? -1.4 : 1.4), 5.3, this.pos.z);
     }
     return new THREE.Vector3(this.pos.x, this.pos.y + 2.65, this.pos.z);

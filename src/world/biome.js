@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATIONS, OSRS_CITIES } from '../state/mapping.js';
+import { STATIONS, OSRS_CITIES, CITY_LAYOUTS, applyCityLayout } from '../state/mapping.js';
 import { createWorldTextures } from './textures.js';
 
 function flatMat(color, opts = {}) {
@@ -1195,14 +1195,15 @@ export function buildBiome(scene) {
     h.add(sign);
     tagInteractive(h, { type: 'station', id: 'home', name: `${ownerLabel}'s Cottage` });
     biomeGroup.add(h);
-    cottageData.push({ winMat, smokePuffs, sleeping: false });
+    cottageData.push({ group: h, winMat, smokePuffs, sleeping: false });
   };
   buildHeroCottage(-12.6, -2.5, Math.PI / 2, 0xe67e22, 'Developer');
   buildHeroCottage(12.6, -2.5, -Math.PI / 2, 0x22c55e, 'Tester');
   buildHeroCottage(12.6, 4.5, -Math.PI / 2, 0x38bdf8, 'Reviewer');
   buildHeroCottage(-12.6, 9.2, Math.PI / 2, 0xa855f7, 'Designer');
 
-  // Stone rose planters around Varrock Square corners
+  // Stone rose planters around Varrock Square corners (Varrock-only)
+  const varrockPlanters = new THREE.Group();
   for (const [px, pz] of [[-4.0, -0.7], [4.0, -0.7], [-4.0, 3.8], [4.0, 3.8]]) {
     const planter = new THREE.Group();
     planter.position.set(px, 0, pz);
@@ -1222,8 +1223,9 @@ export function buildBiome(scene) {
       rose.position.set(Math.cos(a) * 0.28, 0.78, Math.sin(a) * 0.28);
       planter.add(rose);
     }
-    biomeGroup.add(planter);
+    varrockPlanters.add(planter);
   }
+  biomeGroup.add(varrockPlanters);
 
   // --- 10. Iconic OSRS Tree Species: Yew, Magic, Willow, Maple, Oak & Redwood ---
   const magicSparkles = [];
@@ -1551,60 +1553,241 @@ export function buildBiome(scene) {
   tagInteractive(contextDesk, { type: 'station', id: 'context', name: 'Context Scroll Stack' });
   biomeGroup.add(contextDesk);
 
-  // --- 15. City-Specific Iconic Props (Kourend 5 Houses, Prifddinas Crystal Spires, Morytania Gothic Stones) ---
-  const kourendProps = new THREE.Group();
-  kourendProps.visible = false;
-  // 5 Great Kourend House banners across the castle walls: Arceuus, Hosidius, Lovakengj, Piscarilius, Shayzien
-  const houseColors = [
-    [-9.6, 0x7c3aed], // Arceuus (violet)
-    [-6.6, 0x22c55e], // Hosidius (green)
-    [0.0, 0xf97316],  // Lovakengj (orange)
-    [6.6, 0x06b6d4],  // Piscarilius (cyan)
-    [9.6, 0xdc2626],  // Shayzien (crimson)
-  ];
-  for (const [hx, col] of houseColors) {
-    const hb = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.35, 0.08), flatMat(col, { emissive: col, emissiveIntensity: 0.2 }));
-    hb.position.set(hx, 2.65, -11.55);
-    kourendProps.add(hb);
-  }
-  biomeGroup.add(kourendProps);
+  // --- 15. Distinct Monumental 3D Worlds for Lumbridge, Kourend, Prifddinas & Morytania ---
+  const cityWaterMat = createWaterMaterial();
+  animated.waterMats.push(cityWaterMat);
 
-  const prifProps = new THREE.Group();
-  prifProps.visible = false;
-  const crystalSpireMat = flatMat(0x67e8f9, {
-    emissive: 0x06b6d4,
-    emissiveIntensity: 0.65,
-    transparent: true,
-    opacity: 0.88,
-    roughness: 0.15,
-    metalness: 0.35,
+  // A. LUMBRIDGE CASTLE (West Castle Keep facing East + Full N-S River Lum + Wooden Bridge + SW Church!)
+  const lumbridgeArch = new THREE.Group();
+  lumbridgeArch.visible = false;
+  // West Castle Keep & Twin Square Gatehouse Towers
+  const lKeep = new THREE.Mesh(new THREE.BoxGeometry(4.4, 7.8, 10.6), stoneMat);
+  lKeep.position.set(-12.2, 3.9, 0.4);
+  lKeep.castShadow = true; lKeep.receiveShadow = true;
+  lumbridgeArch.add(lKeep);
+  for (const tz of [-4.2, 5.0]) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(3.4, 9.2, 3.4), stoneMat);
+    t.position.set(-9.4, 4.6, tz);
+    t.castShadow = true; t.receiveShadow = true;
+    lumbridgeArch.add(t);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.8, 4), roofMat);
+    cap.position.set(-9.4, 10.5, tz);
+    cap.rotation.y = Math.PI / 4;
+    lumbridgeArch.add(cap);
+    const lBan = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 1.1), castleBannerMat);
+    lBan.position.set(-7.65, 4.2, tz);
+    lumbridgeArch.add(lBan);
+    const lStr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.26), castleStripeMat);
+    lStr.position.set(-7.63, 4.2, tz);
+    lumbridgeArch.add(lStr);
+  }
+  const lArch = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 6.2), stoneMat);
+  lArch.position.set(-9.2, 4.6, 0.4);
+  lumbridgeArch.add(lArch);
+  const lCourtyardWallN = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 0.9), stoneMat);
+  lCourtyardWallN.position.set(-6.4, 1.3, -4.6);
+  lumbridgeArch.add(lCourtyardWallN);
+  const lCourtyardWallS = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 0.9), stoneMat);
+  lCourtyardWallS.position.set(-6.4, 1.3, 5.4);
+  lumbridgeArch.add(lCourtyardWallS);
+  // Full North-South River Lum flowing down x = +7.4
+  const riverGeo = new THREE.PlaneGeometry(4.4, 38, 10, 28);
+  riverGeo.rotateX(-Math.PI / 2);
+  const riverLum = new THREE.Mesh(riverGeo, cityWaterMat);
+  riverLum.position.set(7.4, -0.18, 0);
+  lumbridgeArch.add(riverLum);
+  // Iconic Wooden Lumbridge Bridge crossing the River Lum at z = -1.2
+  const lBridge = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.24, 2.8), timberMat);
+  lBridge.position.set(7.4, 0.22, -1.2);
+  lBridge.castShadow = true; lBridge.receiveShadow = true;
+  lumbridgeArch.add(lBridge);
+  for (const bz of [-2.45, 0.05]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.55, 0.16), timberMat);
+    rail.position.set(7.4, 0.62, bz);
+    lumbridgeArch.add(rail);
+  }
+  // SW Lumbridge Church Steeple behind the Church Altar
+  const lChurch = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 3.2), stoneMat);
+  lChurch.position.set(-9.6, 1.8, 9.6);
+  lChurch.castShadow = true;
+  lumbridgeArch.add(lChurch);
+  const lSteeple = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.2, 4), roofMat);
+  lSteeple.position.set(-9.6, 5.6, 9.6);
+  lSteeple.rotation.y = Math.PI / 4;
+  lumbridgeArch.add(lSteeple);
+  biomeGroup.add(lumbridgeArch);
+
+  // B. KOUREND CASTLE (Massive Central 4-Turret Fortress Island + Square Water Moat + 4 Stone Bridges!)
+  const kourendArch = new THREE.Group();
+  kourendArch.visible = false;
+  // Square Moat Water surrounding the central castle island
+  const moatGeo = new THREE.RingGeometry(4.4, 6.9, 4);
+  moatGeo.rotateX(-Math.PI / 2);
+  moatGeo.rotateY(Math.PI / 4);
+  const kourendMoat = new THREE.Mesh(moatGeo, cityWaterMat);
+  kourendMoat.position.set(0, -0.18, -1.6);
+  kourendArch.add(kourendMoat);
+  // Central Royal Kourend Keep Island (raised dais + 4 corner towers + central citadel)
+  const kDais = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.7, 6.4), darkStoneMat);
+  kDais.position.set(0, 0.35, -1.6);
+  kDais.receiveShadow = true;
+  kourendArch.add(kDais);
+  const kKeep = new THREE.Mesh(new THREE.BoxGeometry(3.8, 5.4, 3.8), stoneMat);
+  kKeep.position.set(0, 3.0, -1.6);
+  kKeep.castShadow = true; kKeep.receiveShadow = true;
+  kourendArch.add(kKeep);
+  const kRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.8, 4), roofMat);
+  kRoof.position.set(0, 7.0, -1.6);
+  kRoof.rotation.y = Math.PI / 4;
+  kourendArch.add(kRoof);
+  // 4 Corner Turrets + 5 Great Kourend House Banners!
+  const kHouseCols = [0x7c3aed, 0x22c55e, 0xf97316, 0x06b6d4];
+  [[-2.5, -4.1], [2.5, -4.1], [-2.5, 0.9], [2.5, 0.9]].forEach(([tx, tz], i) => {
+    const tur = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.02, 6.6, 8), stoneMat);
+    tur.position.set(tx, 3.3, tz);
+    tur.castShadow = true;
+    kourendArch.add(tur);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(1.18, 2.2, 8), roofMat);
+    sp.position.set(tx, 7.6, tz);
+    kourendArch.add(sp);
+    const hb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 2.1, 0.1),
+      flatMat(kHouseCols[i], { emissive: kHouseCols[i], emissiveIntensity: 0.25 })
+    );
+    hb.position.set(tx, 3.4, tz + (tz > -1.6 ? 1.05 : -1.05));
+    kourendArch.add(hb);
   });
-  for (const [cx, cz, ch] of [[-5.6, -8.5, 4.8], [5.6, -8.5, 4.8], [-5.2, 6.2, 3.6], [5.2, 6.2, 3.6]]) {
-    const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalSpireMat);
-    sp.scale.set(0.75, ch / 1.2, 0.75);
-    sp.position.set(cx, ch * 0.5, cz);
-    sp.castShadow = true;
-    prifProps.add(sp);
+  // Shayzien Crimson Banner on the South Arch
+  const shayBanner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.1), flatMat(0xdc2626, { emissive: 0x991b1b, emissiveIntensity: 0.25 }));
+  shayBanner.position.set(0, 3.6, 0.36);
+  kourendArch.add(shayBanner);
+  // 4 Stone Causeway Bridges crossing the moat (N/S/E/W)
+  for (const [bx, bz, bw, bd] of [[0, 2.3, 2.4, 3.2], [0, -5.5, 2.4, 3.2], [-3.9, -1.6, 3.2, 2.4], [3.9, -1.6, 3.2, 2.4]]) {
+    const br = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.32, bd), stoneMat);
+    br.position.set(bx, 0.18, bz);
+    br.castShadow = true; br.receiveShadow = true;
+    kourendArch.add(br);
   }
-  biomeGroup.add(prifProps);
+  // Shayzien Red War Tent in SW quadrant
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.6, 4), flatMat(0x991b1b));
+  tent.position.set(-11.4, 1.3, 8.6);
+  tent.rotation.y = Math.PI / 4;
+  tent.castShadow = true;
+  kourendArch.add(tent);
+  biomeGroup.add(kourendArch);
 
-  const morytaniaProps = new THREE.Group();
-  morytaniaProps.visible = false;
+  // C. PRIFDDINAS (Soaring Central Tower of Voices Crystal Spire + Giant Circular Crystal Lagoon + 6 Star Bridges!)
+  const prifArch = new THREE.Group();
+  prifArch.visible = false;
+  const crystalMat = flatMat(0x67e8f9, {
+    emissive: 0x06b6d4, emissiveIntensity: 0.65, transparent: true, opacity: 0.88, roughness: 0.12, metalness: 0.35,
+  });
+  // Giant Circular Turquoise Crystal Lagoon spanning the entire inner city
+  const lagoonGeo = new THREE.RingGeometry(3.2, 10.2, 28);
+  lagoonGeo.rotateX(-Math.PI / 2);
+  const prifLagoon = new THREE.Mesh(lagoonGeo, cityWaterMat);
+  prifLagoon.position.set(0, -0.18, 0);
+  prifArch.add(prifLagoon);
+  // Central White-Marble Hexagonal Island + Soaring Tower of Voices Spire
+  const pIsland = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.9, 0.55, 6), stoneMat);
+  pIsland.position.set(0, 0.24, 0);
+  pIsland.receiveShadow = true;
+  prifArch.add(pIsland);
+  const tovBase = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.85, 4.2, 6), stoneMat);
+  tovBase.position.set(0, 2.4, 0);
+  tovBase.castShadow = true;
+  prifArch.add(tovBase);
+  const tovSpire = new THREE.Mesh(new THREE.ConeGeometry(1.35, 6.2, 6), crystalMat);
+  tovSpire.position.set(0, 7.6, 0);
+  prifArch.add(tovSpire);
+  const prifRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.11, 6, 18), crystalMat);
+  prifRing.rotation.x = Math.PI / 2;
+  prifRing.position.set(0, 5.4, 0);
+  prifArch.add(prifRing);
+  // 6 Radial White-Marble Star Bridges + 6 Outer Glowing Elven Crystal Pillars
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.28, 7.6), stoneMat);
+    bridge.position.set(Math.cos(a) * 6.7, 0.16, Math.sin(a) * 6.7);
+    bridge.rotation.y = -a + Math.PI / 2;
+    bridge.receiveShadow = true;
+    prifArch.add(bridge);
+    const pillar = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), crystalMat);
+    pillar.scale.set(0.75, 4.2, 0.75);
+    pillar.position.set(Math.cos(a + Math.PI / 6) * 11.4, 2.4, Math.sin(a + Math.PI / 6) * 11.4);
+    prifArch.add(pillar);
+  }
+  biomeGroup.add(prifArch);
+
+  // D. MORYTANIA (NW Crag Gothic Vampire Cathedral + Sunken Green Swamp Basin + Elevated Wooden Boardwalks + Barrows Mounds!)
+  const morytaniaArch = new THREE.Group();
+  morytaniaArch.visible = false;
+  // Sunken Murky Swamp Water covering West & South-West lowlands
+  const swampGeo = new THREE.PlaneGeometry(18, 22, 12, 12);
+  swampGeo.rotateX(-Math.PI / 2);
+  const swampWater = new THREE.Mesh(swampGeo, cityWaterMat);
+  swampWater.position.set(-7.2, -0.18, 4.8);
+  morytaniaArch.add(swampWater);
+  // Elevated Rickety Wooden Swamp Boardwalks on stilts crossing the bog!
+  const makeBoardwalk = (x, z, w, d) => {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), timberMat);
+    deck.position.set(x, 0.22, z);
+    deck.castShadow = true; deck.receiveShadow = true;
+    morytaniaArch.add(deck);
+    for (const sx of [-w * 0.42, w * 0.42]) {
+      for (const sz of [-d * 0.42, d * 0.42]) {
+        const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.9, 5), darkStoneMat);
+        stilt.position.set(x + sx, -0.1, z + sz);
+        morytaniaArch.add(stilt);
+      }
+    }
+  };
+  makeBoardwalk(-3.2, 1.4, 9.6, 2.2);   // East-West main bog causeway
+  makeBoardwalk(-1.2, 4.2, 2.4, 8.6);   // North-South boardwalk to Werewolf Arena
+  makeBoardwalk(-6.8, -1.6, 2.4, 8.2);  // Boardwalk up to Cathedral
+  // NW Crag Gothic Vampire Cathedral (Sanguinesti Keep)
+  const mCath = new THREE.Group();
+  mCath.position.set(-8.6, 0.4, -8.8);
+  mCath.rotation.y = Math.PI / 4;
+  const mNave = new THREE.Mesh(new THREE.BoxGeometry(6.2, 6.2, 4.4), stoneMat);
+  mNave.position.y = 3.1; mNave.castShadow = true;
+  mCath.add(mNave);
+  const mRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 3.8, 4), roofMat);
+  mRoof.position.y = 8.0; mRoof.rotation.y = Math.PI / 4;
+  mCath.add(mRoof);
+  for (const sx of [-3.4, 3.4]) {
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.15, 7.4, 6), darkStoneMat);
+    sp.position.set(sx, 3.7, 1.2); sp.castShadow = true;
+    mCath.add(sp);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.2, 6), roofMat);
+    tip.position.set(sx, 8.9, 1.2);
+    mCath.add(tip);
+  }
+  const bloodWin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 2.8, 0.16),
+    flatMat(0xef4444, { emissive: 0xdc2626, emissiveIntensity: 1.4 })
+  );
+  bloodWin.position.set(0, 3.6, 2.25);
+  mCath.add(bloodWin);
+  morytaniaArch.add(mCath);
+  // SE Barrows Crypt Burial Mounds & Tilted Gravestones
   const graveMat = flatMat(0x3a3742, { roughness: 0.95 });
-  for (const [gx, gz, ry] of [[-4.8, -5.8, 0.25], [4.8, -5.8, -0.3], [-4.5, 6.6, 0.4], [5.0, 7.2, -0.2], [8.8, 1.5, -0.45]]) {
+  for (const [mx, mz] of [[10.6, 4.2], [5.4, 9.4], [9.8, 9.6]]) {
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(2.0, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2), flatMat(0x2b3626));
+    mound.scale.set(1.1, 0.72, 1.1);
+    mound.position.set(mx, 0, mz);
+    mound.receiveShadow = true;
+    morytaniaArch.add(mound);
+  }
+  for (const [gx, gz, ry] of [[3.8, 4.5, 0.3], [5.6, 7.6, -0.35], [10.4, 7.2, 0.25], [-4.8, 7.8, -0.4], [4.2, -5.8, 0.2]]) {
     const stone = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.25, 0.22), graveMat);
     stone.position.set(gx, 0.62, gz);
     stone.rotation.y = ry;
-    stone.rotation.z = (ry > 0 ? 0.08 : -0.07);
+    stone.rotation.z = ry > 0 ? 0.09 : -0.08;
     stone.castShadow = true;
-    morytaniaProps.add(stone);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.22, 8), graveMat);
-    cap.rotation.x = Math.PI / 2;
-    cap.position.set(gx, 1.24, gz);
-    cap.rotation.z = ry;
-    morytaniaProps.add(cap);
+    morytaniaArch.add(stone);
   }
-  biomeGroup.add(morytaniaProps);
+  biomeGroup.add(morytaniaArch);
 
   // Cache original tree foliage colors once so city tints can be cleanly restored
   const foliageMeshes = [];
@@ -1612,7 +1795,6 @@ export function buildBiome(scene) {
     t.group.traverse((child) => {
       if (child.isMesh && child.material && child.material.color) {
         const hex = child.material.color.getHex();
-        // Skip brown trunks; capture leafy canopies
         if (child.position.y > 1.35) {
           foliageMeshes.push({ mesh: child, baseHex: hex });
         }
@@ -1620,21 +1802,111 @@ export function buildBiome(scene) {
     });
   }
 
+  function rebuildTerrainForCity(city) {
+    const posAttr = terrainGeo.attributes.position;
+    const colAttr = terrainGeo.attributes.color;
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const dist = Math.hypot(x, z);
+      let y = dist > 14.2 ? (dist - 14.2) * 0.18 + Math.sin(x * 0.4) * 0.25 : 0;
+      let kind = ((Math.floor(x) + Math.floor(z)) & 1) ? 'grassA' : 'grassB';
+
+      if (city.id === 'varrock') {
+        const pondDist = Math.hypot(x - STATIONS.pond.x, z - STATIONS.pond.z);
+        const inPlaza = Math.abs(x) < 4.8 && Math.abs(z - 1.4) < 4.5;
+        const onAve =
+          (Math.abs(x) < 1.85 && z > -12.5 && z < 11.5) ||
+          (Math.abs(z - 1.5) < 1.55 && Math.abs(x) < 11.0) ||
+          (Math.abs(z + 2.8) < 1.35 && Math.abs(x) < 8.5);
+        if (pondDist < 3.4) { y -= (3.4 - pondDist) * 0.35; kind = 'pondBed'; }
+        else if (inPlaza || onAve) { kind = ((Math.floor(x * 1.4) + Math.floor(z * 1.4)) & 1) ? 'plazaA' : 'plazaB'; }
+      } else if (city.id === 'lumbridge') {
+        // River Lum channel along East (x = 7.4) + West Castle Courtyard & Road to Bridge
+        const riverDist = Math.abs(x - 7.4);
+        const inCourtyard = x > -9.2 && x < 1.2 && Math.abs(z - 0.4) < 4.4;
+        const onRoad = (Math.abs(z + 1.2) < 1.45 && x > -9.0 && x < 13.5) || (Math.abs(x + 2.0) < 1.3 && Math.abs(z) < 9.5);
+        if (riverDist < 2.3) { y = -0.85 + (riverDist / 2.3) * 0.4; kind = 'pondBed'; }
+        else if (inCourtyard || onRoad) { kind = ((Math.floor(x * 1.4) + Math.floor(z * 1.4)) & 1) ? 'plazaA' : 'plazaB'; }
+      } else if (city.id === 'kourend') {
+        // Central Castle Island + Square Moat Trench + 4 Radial Causeways
+        const cheb = Math.max(Math.abs(x), Math.abs(z + 1.6));
+        const onBridge = Math.abs(x) < 1.6 || Math.abs(z + 1.6) < 1.6;
+        if (cheb > 3.6 && cheb < 6.4 && !onBridge) { y = -0.9; kind = 'pondBed'; }
+        else if (cheb <= 3.8 || onBridge || (Math.abs(x) < 3.5 && z > 3.5 && z < 9.5)) {
+          kind = ((Math.floor(x * 1.3) + Math.floor(z * 1.3)) & 1) ? 'plazaA' : 'plazaB';
+        }
+      } else if (city.id === 'prifddinas') {
+        // Circular Crystal Lagoon + Central Island + 6 Star Walkways + Outer Clan Ring
+        const ang = Math.atan2(z, x);
+        const sector = Math.abs((((ang + Math.PI * 2 + Math.PI / 6) % (Math.PI / 3)) - Math.PI / 6));
+        const onStarBridge = sector < 0.14 && dist < 11.2;
+        if (dist > 3.4 && dist < 9.8 && !onStarBridge) { y = -0.85; kind = 'pondBed'; }
+        else if (dist <= 3.6 || onStarBridge || (dist >= 9.6 && dist <= 12.2)) {
+          kind = ((Math.floor(x * 1.3) + Math.floor(z * 1.3)) & 1) ? 'plazaA' : 'plazaB';
+        }
+      } else if (city.id === 'morytania') {
+        // Elevated NW Crag + Sunken West/SW Swamp Bog + Winding Dark Dirt Paths
+        const inCrag = x < -4.5 && z < -4.5;
+        const inSwamp = x < 1.2 && z > -2.5 && x > -15.5 && z < 14.5;
+        const onPath = Math.abs(x - 2.2) < 1.4 || Math.abs(z + 0.6) < 1.3;
+        if (inCrag) { y += 0.55; kind = 'plazaB'; }
+        else if (inSwamp) { y = -0.75; kind = 'pondBed'; }
+        else if (onPath) { kind = ((Math.floor(x) + Math.floor(z)) & 1) ? 'plazaA' : 'plazaB'; }
+      }
+
+      posAttr.setY(i, y);
+      tmpCol.setHex(city[kind] ?? city.grassA);
+      colAttr.setXYZ(i, tmpCol.r, tmpCol.g, tmpCol.b);
+    }
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    terrainGeo.computeVertexNormals();
+  }
+
   let currentCity = OSRS_CITIES[0];
   function applyCity(cityId) {
     const city = OSRS_CITIES.find((c) => c.id === cityId) || OSRS_CITIES[0];
     currentCity = city;
+    const layout = applyCityLayout(city.id);
 
-    // 1. Re-color terrain vertices cleanly
-    const colAttr = terrainGeo.attributes.color;
-    const tmpCol = new THREE.Color();
-    for (let i = 0; i < terrainKinds.length; i++) {
-      tmpCol.setHex(city[terrainKinds[i]] ?? city.grassA);
-      colAttr.setXYZ(i, tmpCol.r, tmpCol.g, tmpCol.b);
+    // 1. Reshape terrain heightmap & vertex colors uniquely for this city!
+    rebuildTerrainForCity(city);
+
+    // 2. Relocate all interactive stations, context desk, 4 hero cottages, and 4 woodcutting trees!
+    bonfire.position.set(STATIONS.campfire.x, 0.02, STATIONS.campfire.z);
+    smithy.position.set(STATIONS.anvil.x, 0.02, STATIONS.anvil.z);
+    mine.position.set(STATIONS.mine.x, 0.02, STATIONS.mine.z);
+    altar.position.set(STATIONS.altar.x, 0.06, STATIONS.altar.z);
+    combat.position.set(STATIONS.combat.x, 0.02, STATIONS.combat.z);
+    pond.position.set(STATIONS.pond.x, 0, STATIONS.pond.z);
+    // In Lumbridge/Prifddinas/Morytania the river/lagoon/swamp already provides water, so keep dock clean
+    pond.visible = city.id === 'varrock' || city.id === 'kourend';
+    contextDesk.position.set(layout.contextDesk.x, 0, layout.contextDesk.z);
+
+    cottageData.forEach((c, idx) => {
+      const def = layout.cottages[idx % layout.cottages.length];
+      if (def && c.group) {
+        c.group.position.set(def.x, 0, def.z);
+        c.group.rotation.y = def.ry;
+      }
+    });
+    for (let i = 0; i < Math.min(4, animated.trees.length, layout.treeCenters.length); i++) {
+      animated.trees[i].group.position.set(layout.treeCenters[i][0], 0, layout.treeCenters[i][1]);
     }
-    colAttr.needsUpdate = true;
 
-    // 2. Architecture, roofs, plaster, timber & banners
+    // 3. Toggle each city's unique monumental architecture!
+    const isVarrock = city.id === 'varrock';
+    palace.visible = isVarrock;
+    stall.visible = isVarrock;
+    varrockPlanters.visible = isVarrock;
+    lumbridgeArch.visible = city.id === 'lumbridge';
+    kourendArch.visible = city.id === 'kourend';
+    prifArch.visible = city.id === 'prifddinas';
+    morytaniaArch.visible = city.id === 'morytania';
+
+    // 4. Architecture materials, roofs, plaster, timber & banners
     stoneMat.color.setHex(city.stone);
     darkStoneMat.color.setHex(city.darkStone);
     roofMat.color.setHex(city.roof);
@@ -1644,14 +1916,14 @@ export function buildBiome(scene) {
     castleStripeMat.color.setHex(city.bannerStripe);
     keepFlagMat.color.setHex(city.keepFlag);
 
-    // 3. Water shader uniforms
+    // 5. Water shader uniforms
     for (const wm of animated.waterMats) {
       wm.uniforms.uDeep.value.setHex(city.waterDeep);
       wm.uniforms.uShallow.value.setHex(city.waterShallow);
       wm.uniforms.uFoam.value.setHex(city.waterFoam);
     }
 
-    // 4. Central Bonfire magical fire colors (orange / soulfire purple / crystal cyan / ectoplasm green!)
+    // 6. Central Bonfire magical fire colors
     emberBed.material.color.setHex(city.fireOuter);
     emberBed.material.emissive.setHex(city.fireOuter);
     if (animated.bonfireLight) animated.bonfireLight.color.setHex(city.fireLight);
@@ -1666,7 +1938,7 @@ export function buildBiome(scene) {
       be.mesh.material.emissive.setHex(colHex);
     });
 
-    // 5. Altar arcane crystal & beam accent
+    // 7. Altar arcane crystal & beam accent
     if (animated.altarCrystal) {
       animated.altarCrystal.material.color.setHex(city.altar);
       animated.altarCrystal.material.emissive.setHex(city.altar);
@@ -1674,7 +1946,8 @@ export function buildBiome(scene) {
     if (animated.altarBeam) animated.altarBeam.material.color.setHex(city.altar);
     if (animated.altarLight) animated.altarLight.color.setHex(city.altar);
 
-    // 6. Tree foliage tint (or restore authentic 6-species Varrock palette)
+    // 8. Tree foliage tint (or restore authentic 6-species Varrock palette)
+    const tmpCol = new THREE.Color();
     const tint = city.foliageTint ? new THREE.Color(city.foliageTint) : null;
     for (const f of foliageMeshes) {
       tmpCol.setHex(f.baseHex);
@@ -1682,10 +1955,6 @@ export function buildBiome(scene) {
       f.mesh.material.color.copy(tmpCol);
     }
 
-    // 7. City-specific 3D props
-    kourendProps.visible = city.id === 'kourend';
-    prifProps.visible = city.id === 'prifddinas';
-    morytaniaProps.visible = city.id === 'morytania';
     return city;
   }
 
@@ -1721,7 +1990,7 @@ export function buildBiome(scene) {
       }
     },
     getContextAnchor() {
-      return new THREE.Vector3(CTX_X, 1.15 + visibleLayerCount * 0.095, CTX_Z);
+      return new THREE.Vector3(contextDesk.position.x, 1.15 + visibleLayerCount * 0.095, contextDesk.position.z);
     },
     setBossState(active, failing = false, triggerLoot = false, bossId = null, spot = null) {
       bossActive = active;
@@ -1867,6 +2136,10 @@ export function buildBiome(scene) {
       animated.altarCrystal.rotation.y = time * 1.0;
       animated.altarCrystal.position.y = 3.25 + Math.sin(time * 2.4) * 0.18;
       animated.altarRing.rotation.y = -time * 1.25;
+      if (prifArch.visible) {
+        prifRing.rotation.z = time * 0.7;
+        prifRing.position.y = 5.4 + Math.sin(time * 2.1) * 0.22;
+      }
       animated.altarBeam.material.opacity = (0.15 + Math.sin(time * 2.8) * 0.06) * Math.min(1.5, lightBoost);
       animated.altarLight.intensity = (2.8 + Math.sin(time * 3.1) * 0.55) * lightBoost;
 

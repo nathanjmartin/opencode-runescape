@@ -287,6 +287,18 @@ function selectCity(cityId, silent = false) {
   currentCityIndex = idx >= 0 ? idx : 0;
   currentCity = biome.setCity(OSRS_CITIES[currentCityIndex].id);
   applyAtmosphere(atmoIndex);
+
+  // Relocate active boss (if any) and every hero cleanly onto the new city's layout!
+  if (bossState.active) {
+    bossState.spotIndex = 0;
+    bossState.spot = BOSS_SPAWN_SPOTS[0];
+    bossState.anchor.set(bossState.spot.x, bossState.boss.anchorY, bossState.spot.z);
+    biome.setBossState(true, bossState.failing, false, bossState.boss.id, bossState.spot);
+  }
+  for (const ch of characters.values()) {
+    ch.relocateForCity(bossState.active ? bossState.spot : null);
+  }
+
   if (brandCityTitle) brandCityTitle.textContent = currentCity.name;
   if (cityBtn) cityBtn.textContent = `City: ${currentCity.shortName}`;
   document.querySelectorAll('[data-city]').forEach((btn) => {
@@ -298,8 +310,8 @@ function selectCity(cityId, silent = false) {
     // ignore storage errors
   }
   if (!silent) {
-    effects.spawnBurst(new THREE.Vector3(0, 1.5, 1.6), 0x38bdf8, 18, 3.6);
-    effects.spawnBurst(new THREE.Vector3(0, 2.2, 1.6), 0xfacc15, 10, 2.8);
+    effects.spawnBurst(new THREE.Vector3(STATIONS.campfire.x, 1.6, STATIONS.campfire.z), 0x38bdf8, 18, 3.6);
+    effects.spawnBurst(new THREE.Vector3(STATIONS.campfire.x, 2.2, STATIONS.campfire.z), 0xfacc15, 10, 2.8);
     sfx.playHandoff();
     addChatLine(
       `<span class="chat-xp">✨ Teleported to <b>${currentCity.name}</b> (${currentCity.subtitle})!</span>`
@@ -896,17 +908,61 @@ function drawMinimap() {
   minimapCtx.fillStyle = currentCity.miniGrass || '#335c24';
   minimapCtx.fillRect(0, 0, w, h);
 
-  // City cobblestone square & avenues
-  minimapCtx.fillStyle = currentCity.miniPlaza || '#8b877d';
-  minimapCtx.fillRect(cx - 21, cy - 13, 42, 38);
-  minimapCtx.fillRect(cx - 8, cy - 54, 16, 102);
-  minimapCtx.fillRect(cx - 48, cy - 1, 96, 13);
-
-  // Canal / river pond
-  minimapCtx.fillStyle = currentCity.miniWater || '#25709b';
-  minimapCtx.beginPath();
-  minimapCtx.arc(cx + STATIONS.pond.x * scale, cy + STATIONS.pond.z * scale, 11, 0, Math.PI * 2);
-  minimapCtx.fill();
+  const cid = currentCity.id;
+  if (cid === 'lumbridge') {
+    // River Lum flowing N-S down East + West Castle + Road across Bridge
+    minimapCtx.fillStyle = currentCity.miniWater;
+    minimapCtx.fillRect(cx + 7.4 * scale - 9, 0, 18, h);
+    minimapCtx.fillStyle = currentCity.miniPlaza;
+    minimapCtx.fillRect(cx - 9.2 * scale, cy - 18, 44, 38);
+    minimapCtx.fillRect(cx - 9 * scale, cy - 1.2 * scale - 6, 98, 12);
+  } else if (cid === 'kourend') {
+    // Central Kourend Castle Island + Square Moat + 4 Bridges
+    minimapCtx.fillStyle = currentCity.miniWater;
+    minimapCtx.fillRect(cx - 28, cy - 1.6 * scale - 28, 56, 56);
+    minimapCtx.fillStyle = currentCity.miniPlaza;
+    minimapCtx.fillRect(cx - 16, cy - 1.6 * scale - 16, 32, 32);
+    minimapCtx.fillRect(cx - 6, cy - 1.6 * scale - 46, 12, 92);
+    minimapCtx.fillRect(cx - 46, cy - 1.6 * scale - 6, 92, 12);
+  } else if (cid === 'prifddinas') {
+    // Giant Circular Crystal Lagoon + Central Spire + 6 Star Bridges
+    minimapCtx.fillStyle = currentCity.miniWater;
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, 45, 0, Math.PI * 2);
+    minimapCtx.fill();
+    minimapCtx.strokeStyle = currentCity.miniPlaza;
+    minimapCtx.lineWidth = 7;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI + Math.PI / 6;
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(cx - Math.cos(a) * 52, cy - Math.sin(a) * 52);
+      minimapCtx.lineTo(cx + Math.cos(a) * 52, cy + Math.sin(a) * 52);
+      minimapCtx.stroke();
+    }
+    minimapCtx.fillStyle = currentCity.miniPlaza;
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, 15, 0, Math.PI * 2);
+    minimapCtx.fill();
+  } else if (cid === 'morytania') {
+    // Sunken West/SW Swamp Bog + Wooden Boardwalks + NW Cathedral Crag
+    minimapCtx.fillStyle = currentCity.miniWater;
+    minimapCtx.fillRect(0, cy - 12, cx + 6, h);
+    minimapCtx.fillStyle = '#5c3c22';
+    minimapCtx.fillRect(cx - 34, cy + 2, 42, 8);
+    minimapCtx.fillRect(cx - 10, cy + 2, 8, 38);
+    minimapCtx.fillStyle = currentCity.miniPlaza;
+    minimapCtx.fillRect(0, 0, cx - 14, cy - 14);
+  } else {
+    // Varrock Square cross-avenues & SW canal
+    minimapCtx.fillStyle = currentCity.miniPlaza || '#8b877d';
+    minimapCtx.fillRect(cx - 21, cy - 13, 42, 38);
+    minimapCtx.fillRect(cx - 8, cy - 54, 16, 102);
+    minimapCtx.fillRect(cx - 48, cy - 1, 96, 13);
+    minimapCtx.fillStyle = currentCity.miniWater || '#25709b';
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx + STATIONS.pond.x * scale, cy + STATIONS.pond.z * scale, 11, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
 
   for (const st of Object.values(STATIONS)) {
     minimapCtx.fillStyle = st.color;
