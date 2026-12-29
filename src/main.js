@@ -7,6 +7,7 @@ import { STATIONS, mapToolToActivity, getExamineLine } from './state/mapping.js'
 import { ROSTER_PRESETS, DemoSimulator } from './state/simulator.js';
 import { SkillTracker } from './state/skills.js';
 import { SoundEngine } from './audio/sfx.js';
+import { MusicEngine, OSRS_TRACKS } from './audio/music.js';
 
 // --- DOM References ---
 const viewport = document.getElementById('viewport');
@@ -24,6 +25,9 @@ const skillsGridEl = document.getElementById('skills-grid');
 const totalLevelBadge = document.getElementById('total-level-badge');
 const questStepsEl = document.getElementById('quest-steps');
 const questLoopsEl = document.getElementById('quest-loops');
+const musicTrackListEl = document.getElementById('music-track-list');
+const musicNowPlayingEl = document.getElementById('music-now-playing');
+const musicVolEl = document.getElementById('music-vol');
 const controlPanel = document.getElementById('control-panel');
 const togglePanelBtn = document.getElementById('toggle-panel-btn');
 const followBtn = document.getElementById('follow-btn');
@@ -31,6 +35,7 @@ const autoFollowBtn = document.getElementById('autofollow-btn');
 const atmoBtn = document.getElementById('atmo-btn');
 const weatherBtn = document.getElementById('weather-btn');
 const soundBtn = document.getElementById('sound-btn');
+const musicBtn = document.getElementById('music-btn');
 const autoSimToggle = document.getElementById('auto-sim-toggle');
 const contextMenu = document.getElementById('context-menu');
 const compassBtn = document.getElementById('compass-btn');
@@ -131,6 +136,7 @@ const biome = buildBiome(scene);
 const effects = new EffectsManager(scene, overlayLayer, xpDropLayer);
 const skills = new SkillTracker();
 const sfx = new SoundEngine();
+const music = new MusicEngine();
 const characters = new Map();
 let selectedAgentId = null;
 let followAgentId = null;
@@ -726,16 +732,53 @@ weatherBtn.addEventListener('click', cycleWeather);
 
 function toggleSound() {
   const on = sfx.toggle();
-  soundBtn.textContent = on ? 'Sound: On' : 'Sound: Off';
+  soundBtn.textContent = on ? 'SFX: On' : 'SFX: Off';
   soundBtn.classList.toggle('active', on);
   if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') {
     Notification.requestPermission().catch(() => {});
   }
 }
 soundBtn.addEventListener('click', toggleSound);
+
+function renderMusicPlayer() {
+  const cur = music.currentTrack;
+  musicBtn.textContent = music.enabled ? `♪ ${cur.title}` : 'Music: Off';
+  musicBtn.classList.toggle('active', music.enabled);
+  if (musicNowPlayingEl) {
+    musicNowPlayingEl.textContent = music.enabled ? `Playing: ${cur.title}` : 'Muted';
+  }
+  if (musicTrackListEl) {
+    musicTrackListEl.innerHTML = '';
+    OSRS_TRACKS.forEach((tr, idx) => {
+      const btn = document.createElement('button');
+      btn.className = `music-track-btn ${music.enabled && idx === music.trackIndex ? 'active' : ''}`;
+      btn.innerHTML = `<span>♪ ${tr.title}</span><span class="music-track-sub">${tr.subtitle}</span>`;
+      btn.addEventListener('click', () => {
+        if (!music.enabled) music.toggle();
+        music.playTrack(idx);
+        renderMusicPlayer();
+        addChatLine(`<span class="chat-xp">Now playing: ♪ ${tr.title}</span>`);
+      });
+      musicTrackListEl.appendChild(btn);
+    });
+  }
+}
+
+function toggleMusic() {
+  const on = music.toggle();
+  renderMusicPlayer();
+  if (on) addChatLine(`<span class="chat-xp">Now playing: ♪ ${music.currentTrack.title}</span>`);
+}
+music.onTrackChange = renderMusicPlayer;
+musicBtn.addEventListener('click', toggleMusic);
+if (musicVolEl) {
+  musicVolEl.addEventListener('input', () => music.setVolume(musicVolEl.value));
+}
+renderMusicPlayer();
+
 atmoBtn.addEventListener('click', () => applyAtmosphere(atmoIndex + 1));
 
-// OSRS Panel Tab Switching (Agents / Skills / Quest)
+// OSRS Panel Tab Switching (Agents / Skills / Quest / Music)
 document.querySelectorAll('.osrs-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.tab;
@@ -744,7 +787,7 @@ document.querySelectorAll('.osrs-tab').forEach((tab) => {
   });
 });
 
-// Keyboard shortcuts: 1-4 follow agent, Tab cycle, F follow, A auto-follow, W weather, M sound, Space lighting, Esc overview
+// Keyboard shortcuts: 1-4 follow agent, Tab cycle, F follow, A auto-follow, W weather, M SFX, B Music, Space lighting, Esc overview
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const ids = Array.from(characters.keys());
@@ -764,6 +807,8 @@ window.addEventListener('keydown', (e) => {
     cycleWeather();
   } else if (e.key.toLowerCase() === 'm') {
     toggleSound();
+  } else if (e.key.toLowerCase() === 'b') {
+    toggleMusic();
   } else if (e.key === 'Escape') {
     resetOverview();
   } else if (e.key === ' ') {

@@ -37,7 +37,8 @@
         <button id="autofollow-btn" class="stone-btn" title="Automatically follow whichever agent is active (A)">Auto-Follow</button>
         <button id="atmo-btn" class="stone-btn" title="Cycle 117 HD lighting & Real Clock Sync (Space)">Golden Hour</button>
         <button id="weather-btn" class="stone-btn" title="Cycle Weather: Clear / Snow / Rain (W)">Weather: Clear</button>
-        <button id="sound-btn" class="stone-btn" title="Toggle procedural OSRS SFX & Approval Alerts (M)">Sound: Off</button>
+        <button id="sound-btn" class="stone-btn" title="Toggle procedural OSRS SFX & Approval Alerts (M)">SFX: Off</button>
+        <button id="music-btn" class="stone-btn" title="Toggle OSRS-style Medieval Music (B)">Music: Off</button>
         <button id="toggle-panel-btn" class="stone-btn" title="Toggle Controls">Controls</button>
       </header>
 
@@ -63,17 +64,18 @@
       <section id="chatbox" aria-label="Agent activity log">
         <div class="chatbox-header">
           <span>Activity Log</span>
-          <span class="chatbox-hint">Right-click to Examine · 1-4 Follow · W Weather · M Sound</span>
+          <span class="chatbox-hint">Right-click to Examine · 1-4 Follow · W Weather · M SFX · B Music</span>
         </div>
         <div id="chat-lines"></div>
       </section>
 
-      <!-- Right Side Stone Panel (OSRS Tabs: Agents / Skills / Quest) -->
+      <!-- Right Side Stone Panel (OSRS Tabs: Agents / Skills / Quest / Music) -->
       <aside id="control-panel" class="stone-panel">
         <div class="osrs-tabs" role="tablist">
           <button class="osrs-tab active" data-tab="agents" role="tab">Agents</button>
           <button class="osrs-tab" data-tab="skills" role="tab">Skills</button>
           <button class="osrs-tab" data-tab="quest" role="tab">Quest</button>
+          <button class="osrs-tab" data-tab="music" role="tab">Music</button>
         </div>
 
         <!-- Tab 1: Roster & Demo Controls -->
@@ -136,6 +138,21 @@
               <li><span class="dot" style="background:#ef4444"></span>Boss Arena — Bash / Test Runs</li>
               <li><span class="dot" style="background:#22c55e"></span>6 Trees, Canal &amp; 4 Cottages — Idle</li>
             </ul>
+          </div>
+        </div>
+
+        <!-- Tab 4: Classic OSRS Music Player -->
+        <div class="tab-pane hidden" id="tab-music">
+          <div class="panel-section">
+            <div class="section-title">
+              <span>Music Player</span>
+              <span id="music-now-playing" class="music-status">Muted</span>
+            </div>
+            <div id="music-track-list" class="music-track-list"></div>
+            <div class="music-vol-row">
+              <span>Volume</span>
+              <input type="range" id="music-vol" min="0.05" max="0.6" step="0.05" value="0.28" />
+            </div>
           </div>
         </div>
       </aside>
