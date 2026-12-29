@@ -5,8 +5,8 @@ function flatMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
     color,
     flatShading: true,
-    roughness: opts.roughness ?? 0.78,
-    metalness: opts.metalness ?? 0.1,
+    roughness: opts.roughness ?? 0.72,
+    metalness: opts.metalness ?? 0.12,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
   });
@@ -14,38 +14,46 @@ function flatMat(color, opts = {}) {
 
 const ARCHETYPE_PALETTES = {
   knight: {
-    torso: 0x3b6e8c, // Mithril/Rune plate
-    legs: 0x2c5269,
-    metalness: 0.55,
+    torso: 0x3b8ea5, // Rune platebody
+    legs: 0x2c6e82,
+    trim: 0xfacc15,  // Rune (g) gold trim
+    boots: 0x7c2d12,
+    metalness: 0.65,
     hat: 'helm',
     shield: true,
   },
   wizard: {
-    torso: 0x312e81, // Mystic wizard robes
+    torso: 0x312e81, // Mystic blue/indigo robes
     legs: 0x1e1b4b,
-    metalness: 0.1,
+    trim: 0x38bdf8,  // Arcane cyan trim
+    boots: 0x1e293b,
+    metalness: 0.15,
     hat: 'wizard',
     shield: false,
   },
   ranger: {
     torso: 0x3f6212, // Green d'hide
     legs: 0x365314,
-    metalness: 0.12,
+    trim: 0xa16207,
+    boots: 0x451a03,
+    metalness: 0.15,
     hat: 'hood',
     shield: false,
   },
   smith: {
-    torso: 0x78350f, // Leather smith apron
+    torso: 0x78350f, // Master smith apron
     legs: 0x44403c,
-    metalness: 0.15,
-    hat: 'hair',
+    trim: 0xf97316,
+    boots: 0x292524,
+    metalness: 0.22,
+    hat: 'bandana',
     shield: false,
   },
 };
 
 /**
- * Articulated Old School RuneScape low-poly character representing
- * one configured OpenCode agent.
+ * Sculpted Old School RuneScape hero with shoulder pauldrons, belt,
+ * boots, trimmed Skillcape, and authentic OSRS weapons/tools.
  */
 export class AgentCharacter {
   constructor(agent, slotIndex, scene, onActionPulse) {
@@ -59,7 +67,7 @@ export class AgentCharacter {
       status: 'idle',
       station: 'campfire',
       anim: 'idle',
-      label: 'Resting by Fire',
+      label: 'Idle at Fountain',
       chat: '',
       chatUntil: 0,
       tool: '',
@@ -91,112 +99,156 @@ export class AgentCharacter {
     this.bodyPivot = bodyPivot;
     this.group.add(bodyPivot);
 
-    // Legs (OSRS blocky tapered legs)
-    const legGeo = new THREE.BoxGeometry(0.24, 0.68, 0.26);
-    legGeo.translate(0, -0.34, 0);
+    // Legs + OSRS Leather/Dragon Boots
+    const legGeo = new THREE.BoxGeometry(0.24, 0.62, 0.26);
+    legGeo.translate(0, -0.31, 0);
     const legMat = flatMat(pal.legs, { metalness: pal.metalness });
+    const bootMat = flatMat(pal.boots, { roughness: 0.6 });
 
-    this.leftLeg = new THREE.Mesh(legGeo, legMat);
-    this.leftLeg.position.set(-0.15, 0.7, 0);
-    bodyPivot.add(this.leftLeg);
+    const makeLeg = (x) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0.72, 0);
+      g.add(new THREE.Mesh(legGeo, legMat));
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.22, 0.34), bootMat);
+      boot.position.set(0, -0.6, 0.04);
+      g.add(boot);
+      return g;
+    };
+    this.leftLeg = makeLeg(-0.16);
+    this.rightLeg = makeLeg(0.16);
+    bodyPivot.add(this.leftLeg, this.rightLeg);
 
-    this.rightLeg = new THREE.Mesh(legGeo, legMat);
-    this.rightLeg.position.set(0.15, 0.7, 0);
-    bodyPivot.add(this.rightLeg);
-
-    // Torso
+    // Tapered Platebody / Tunic + Belt + Chest Emblem
     const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.74, 0.34),
+      new THREE.CylinderGeometry(0.36, 0.29, 0.76, 6),
       flatMat(pal.torso, { metalness: pal.metalness })
     );
-    torso.position.set(0, 1.08, 0);
+    torso.scale.set(1.08, 1, 0.68);
+    torso.position.set(0, 1.1, 0);
     bodyPivot.add(torso);
 
-    // Flowing OSRS Skill Cape tinted with agent's OpenCode color
-    const capeGeo = new THREE.BoxGeometry(0.56, 0.86, 0.07);
-    capeGeo.translate(0, -0.42, 0);
-    this.cape = new THREE.Mesh(capeGeo, flatMat(capeColor, { roughness: 0.85 }));
-    this.cape.position.set(0, 1.42, -0.2);
-    this.cape.rotation.x = 0.12;
-    bodyPivot.add(this.cape);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.42), flatMat(0x2d1d11));
+    belt.position.set(0, 0.78, 0);
+    bodyPivot.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.45), flatMat(pal.trim, { metalness: 0.75 }));
+    buckle.position.set(0, 0.78, 0.01);
+    bodyPivot.add(buckle);
+
+    // Shoulder Pauldrons
+    for (const sx of [-0.44, 0.44]) {
+      const pauldron = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.2, 0),
+        flatMat(pal.torso, { metalness: pal.metalness + 0.15 })
+      );
+      pauldron.position.set(sx, 1.44, 0);
+      pauldron.scale.set(1.1, 0.85, 1.0);
+      bodyPivot.add(pauldron);
+    }
+
+    // Trimmed OSRS Skillcape (color = agent hex color + vertical gold trim stripes!)
+    const capeGroup = new THREE.Group();
+    capeGroup.position.set(0, 1.46, -0.22);
+    const capeMain = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.96, 0.07), flatMat(capeColor, { roughness: 0.82 }));
+    capeMain.position.y = -0.48;
+    capeGroup.add(capeMain);
+    for (const tx of [-0.25, 0.25]) {
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 0.085), flatMat(pal.trim, { metalness: 0.45 }));
+      trim.position.set(tx, -0.48, -0.005);
+      capeGroup.add(trim);
+    }
+    capeGroup.rotation.x = 0.14;
+    this.cape = capeGroup;
+    bodyPivot.add(capeGroup);
 
     // Head
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), flatMat(0xf1c29b));
-    head.position.set(0, 1.68, 0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.4), flatMat(0xf1c29b));
+    head.position.set(0, 1.72, 0);
     bodyPivot.add(head);
 
-    // Role headwear
+    // Role Headgear
     if (pal.hat === 'helm') {
       const helm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.47, 0.45, 0.47),
-        flatMat(0x4ea3c8, { metalness: 0.7, roughness: 0.35 })
+        new THREE.CylinderGeometry(0.27, 0.29, 0.46, 8),
+        flatMat(0x4ea3c8, { metalness: 0.78, roughness: 0.28 })
       );
-      helm.position.set(0, 1.72, 0);
+      helm.position.set(0, 1.76, 0);
       bodyPivot.add(helm);
-      const plume = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.38), flatMat(capeColor));
-      plume.position.set(0, 2.02, -0.02);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.1), flatMat(0x0f172a));
+      visor.position.set(0, 1.76, 0.24);
+      bodyPivot.add(visor);
+      const plume = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.44), flatMat(pal.trim, { emissive: pal.trim, emissiveIntensity: 0.2 }));
+      plume.position.set(0, 2.08, -0.04);
       bodyPivot.add(plume);
     } else if (pal.hat === 'wizard') {
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 7), flatMat(0x312e81));
-      brim.position.set(0, 1.9, 0);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.07, 8), flatMat(0x312e81));
+      brim.position.set(0, 1.94, 0);
       bodyPivot.add(brim);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.62, 6), flatMat(0x4338ca));
-      cone.position.set(0, 2.22, -0.04);
-      cone.rotation.x = -0.15;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.33, 0.1, 8), flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.5 }));
+      band.position.set(0, 2.02, 0);
+      bodyPivot.add(band);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.72, 7), flatMat(0x4338ca));
+      cone.position.set(0, 2.36, -0.06);
+      cone.rotation.x = -0.18;
       bodyPivot.add(cone);
     } else if (pal.hat === 'hood') {
-      const hood = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), flatMat(0x365314));
-      hood.position.set(0, 1.82, -0.04);
+      const hood = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), flatMat(0x365314));
+      hood.position.set(0, 1.84, -0.04);
       bodyPivot.add(hood);
     } else {
-      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.46), flatMat(0x4a311e));
-      hair.position.set(0, 1.92, -0.01);
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.44), flatMat(0x4a311e));
+      hair.position.set(0, 1.96, -0.01);
       bodyPivot.add(hair);
+      const headband = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.45), flatMat(capeColor));
+      headband.position.set(0, 1.88, 0);
+      bodyPivot.add(headband);
     }
 
-    // Arms
-    const armGeo = new THREE.BoxGeometry(0.2, 0.64, 0.22);
-    armGeo.translate(0, -0.28, 0);
+    // Articulated Arms + Gauntlets
+    const armGeo = new THREE.BoxGeometry(0.2, 0.58, 0.22);
+    armGeo.translate(0, -0.26, 0);
     const armMat = flatMat(pal.torso, { metalness: pal.metalness });
 
-    this.leftArm = new THREE.Group();
-    this.leftArm.position.set(-0.42, 1.38, 0);
-    this.leftArm.add(new THREE.Mesh(armGeo, armMat));
-    bodyPivot.add(this.leftArm);
+    const makeArm = (x) => {
+      const g = new THREE.Group();
+      g.position.set(x, 1.4, 0);
+      g.add(new THREE.Mesh(armGeo, armMat));
+      const glove = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.24), flatMat(0x292524));
+      glove.position.set(0, -0.56, 0);
+      g.add(glove);
+      return g;
+    };
+    this.leftArm = makeArm(-0.45);
+    this.rightArm = makeArm(0.45);
+    bodyPivot.add(this.leftArm, this.rightArm);
 
-    this.rightArm = new THREE.Group();
-    this.rightArm.position.set(0.42, 1.38, 0);
-    this.rightArm.add(new THREE.Mesh(armGeo, armMat));
-    bodyPivot.add(this.rightArm);
-
-    // Optional Knight Kite Shield on left arm
     if (pal.shield) {
       const shield = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.66, 0.46),
-        flatMat(0x38bdf8, { metalness: 0.65, roughness: 0.35 })
+        new THREE.BoxGeometry(0.1, 0.72, 0.5),
+        flatMat(0x38bdf8, { metalness: 0.72, roughness: 0.3 })
       );
-      shield.position.set(-0.14, -0.35, 0.14);
+      shield.position.set(-0.14, -0.36, 0.16);
       this.leftArm.add(shield);
+      const shieldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), flatMat(pal.trim, { metalness: 0.7 }));
+      shieldTrim.position.set(-0.15, -0.36, 0.16);
+      this.leftArm.add(shieldTrim);
     }
 
-    // Tool props attached to right hand (toggled by current activity)
     this.tools = this.buildTools();
     for (const mesh of Object.values(this.tools)) {
       mesh.visible = false;
       this.rightArm.add(mesh);
     }
 
-    // Selection ring on ground (shown when selected)
+    // Classic OSRS yellow ground target ring
     this.selectRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.72, 16),
+      new THREE.RingGeometry(0.58, 0.74, 20),
       new THREE.MeshBasicMaterial({ color: 0xffff00, side: THREE.DoubleSide })
     );
     this.selectRing.rotation.x = -Math.PI / 2;
-    this.selectRing.position.y = 0.04;
+    this.selectRing.position.y = 0.05;
     this.selectRing.visible = false;
     this.group.add(this.selectRing);
 
-    // Tag meshes for raycasting & shadow casting
     this.group.traverse((child) => {
       if (child.isMesh && child !== this.selectRing) {
         child.castShadow = true;
@@ -211,52 +263,55 @@ export class AgentCharacter {
   }
 
   buildTools() {
-    // Hammer (Smithing)
+    // Smithing Hammer
     const hammer = new THREE.Group();
-    const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 5), flatMat(0x6b4423));
+    const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.68, 6), flatMat(0x6b4423));
     hHandle.rotation.x = Math.PI / 2;
-    hHandle.position.set(0, -0.54, 0.28);
+    hHandle.position.set(0, -0.56, 0.3);
     hammer.add(hHandle);
-    const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.3), flatMat(0x9ca3af, { metalness: 0.75 }));
-    hHead.position.set(0, -0.54, 0.56);
+    const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.34), flatMat(0x9ca3af, { metalness: 0.8 }));
+    hHead.position.set(0, -0.56, 0.6);
     hammer.add(hHead);
 
-    // Pickaxe (Mining)
+    // Rune Pickaxe
     const pickaxe = new THREE.Group();
-    const pHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 5), flatMat(0x6b4423));
+    const pHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), flatMat(0x6b4423));
     pHandle.rotation.x = Math.PI / 2;
-    pHandle.position.set(0, -0.54, 0.35);
+    pHandle.position.set(0, -0.56, 0.36);
     pickaxe.add(pHandle);
-    const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.12), flatMat(0x38bdf8, { metalness: 0.7 }));
-    pHead.position.set(0, -0.54, 0.72);
+    const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.11, 0.14), flatMat(0x38bdf8, { metalness: 0.78 }));
+    pHead.position.set(0, -0.56, 0.76);
     pickaxe.add(pHead);
 
-    // Sword (Combat / Bash)
+    // Iconic Rune Scimitar
     const sword = new THREE.Group();
-    const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.92), flatMat(0x67e8f9, { metalness: 0.8, roughness: 0.25 }));
-    sBlade.position.set(0, -0.54, 0.52);
+    const sBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.14, 1.02),
+      flatMat(0x38bdf8, { metalness: 0.85, roughness: 0.2, emissive: 0x0284c7, emissiveIntensity: 0.25 })
+    );
+    sBlade.position.set(0, -0.56, 0.56);
     sword.add(sBlade);
-    const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.08), flatMat(0xeab308, { metalness: 0.6 }));
-    sGuard.position.set(0, -0.54, 0.12);
+    const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.09), flatMat(0xeab308, { metalness: 0.75 }));
+    sGuard.position.set(0, -0.56, 0.12);
     sword.add(sGuard);
 
-    // Staff (Runecrafting / Thinking)
+    // Mystic Battlestaff
     const staff = new THREE.Group();
-    const stShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 6), flatMat(0x5c3c22));
-    stShaft.position.set(0, -0.2, 0.18);
+    const stShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 6), flatMat(0x5c3c22));
+    stShaft.position.set(0, -0.18, 0.18);
     staff.add(stShaft);
     const stOrb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.16, 0),
-      flatMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 1.0 })
+      new THREE.OctahedronGeometry(0.18, 0),
+      flatMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 1.3 })
     );
-    stOrb.position.set(0, 0.52, 0.18);
+    stOrb.position.set(0, 0.62, 0.18);
     staff.add(stOrb);
 
-    // Fishing rod (Idle at Pond)
+    // Fishing Rod
     const rod = new THREE.Group();
-    const rPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.55, 5), flatMat(0x8c6239));
+    const rPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.65, 5), flatMat(0x8c6239));
     rPole.rotation.x = Math.PI / 2 - 0.45;
-    rPole.position.set(0, -0.22, 0.72);
+    rPole.position.set(0, -0.22, 0.75);
     rod.add(rPole);
 
     return { hammer, pickaxe, sword, staff, rod };
@@ -284,7 +339,6 @@ export class AgentCharacter {
     this.target.set(st.x + offset.x, 0.04, st.z + offset.z);
     this.lookTarget.set(st.x, 0, st.z);
 
-    // Show appropriate hand tool
     for (const mesh of Object.values(this.tools)) mesh.visible = false;
     if (activity.anim === 'smith') this.tools.hammer.visible = true;
     else if (activity.anim === 'mine') this.tools.pickaxe.visible = true;
@@ -303,7 +357,7 @@ export class AgentCharacter {
   }
 
   getOverheadAnchor() {
-    return new THREE.Vector3(this.pos.x, this.pos.y + 2.45, this.pos.z);
+    return new THREE.Vector3(this.pos.x, this.pos.y + 2.65, this.pos.z);
   }
 
   update(time, dt) {
@@ -313,7 +367,7 @@ export class AgentCharacter {
     const moving = dist > 0.14;
 
     if (moving) {
-      const speed = 3.4;
+      const speed = 3.6;
       const step = Math.min(dist, speed * dt);
       this.pos.x += (dx / dist) * step;
       this.pos.z += (dz / dist) * step;
@@ -323,25 +377,22 @@ export class AgentCharacter {
       this.facing = lerpAngle(this.facing, desiredYaw, Math.min(1, dt * 10));
       this.group.rotation.y = this.facing;
 
-      // Crisp OSRS walk cycle
-      this.walkPhase += dt * 10;
+      this.walkPhase += dt * 10.5;
       const swing = Math.sin(this.walkPhase) * 0.65;
       this.leftLeg.rotation.x = swing;
       this.rightLeg.rotation.x = -swing;
       this.leftArm.rotation.x = -swing * 0.7;
       this.rightArm.rotation.x = swing * 0.7;
       this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.08;
-      this.cape.rotation.x = 0.25 + Math.abs(swing) * 0.22;
+      this.cape.rotation.x = 0.25 + Math.abs(swing) * 0.24;
       this.lastPulseBeat = -1;
       return;
     }
 
-    // Arrived at station: face station center
     const stationYaw = Math.atan2(this.lookTarget.x - this.pos.x, this.lookTarget.z - this.pos.z);
     this.facing = lerpAngle(this.facing, stationYaw, Math.min(1, dt * 8));
     this.group.rotation.y = this.facing;
 
-    // Reset legs
     this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0, dt * 10);
     this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0, dt * 10);
     this.bodyPivot.position.y = 0;
@@ -356,7 +407,7 @@ export class AgentCharacter {
       const strike = Math.sin(cycle);
       this.rightArm.rotation.x = -1.45 + strike * 1.15;
       this.leftArm.rotation.x = -0.35;
-      this.cape.rotation.x = 0.16 + Math.max(0, strike) * 0.14;
+      this.cape.rotation.x = 0.16 + Math.max(0, strike) * 0.15;
 
       if (beat !== this.lastPulseBeat && strike > 0.8) {
         this.lastPulseBeat = beat;
@@ -394,13 +445,12 @@ export class AgentCharacter {
     } else if (anim === 'fish') {
       this.rightArm.rotation.x = -0.75 + Math.sin(time * 1.6) * 0.08;
       this.leftArm.rotation.x = -0.25;
-      this.cape.rotation.x = 0.12;
+      this.cape.rotation.x = 0.14;
     } else {
-      // Idle breathing by campfire
       const breath = Math.sin(time * 2.1 + this.slotIndex) * 0.06;
       this.rightArm.rotation.x = breath;
       this.leftArm.rotation.x = -breath;
-      this.cape.rotation.x = 0.12 + breath * 0.3;
+      this.cape.rotation.x = 0.14 + breath * 0.3;
     }
   }
 

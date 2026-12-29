@@ -1,94 +1,94 @@
 /**
- * Maps sanitized OpenCode tool/session events to RuneScape stations,
+ * Maps sanitized OpenCode tool/session events to Varrock Square stations,
  * animations, skill XP drops, and overhead chat flavor text.
  */
 
 export const STATIONS = {
   anvil: {
     id: 'anvil',
-    name: 'Smithing Anvil',
+    name: "Horvik's Smithy & Anvil",
     skill: 'Smithing',
     color: '#f97316',
-    x: -6.4,
-    z: -3.2,
+    x: -6.8,
+    z: -2.6,
     standOffsets: [
-      { x: 1.4, z: 0.7 },
-      { x: 1.4, z: -0.9 },
-      { x: -1.4, z: 0.8 },
+      { x: 1.55, z: 1.25 },
+      { x: 1.85, z: -0.4 },
+      { x: 0.4, z: 1.85 },
     ],
-    examine: 'A sturdy Lumbridge-grade anvil for forging patches and refactors.',
+    examine: "Horvik's Varrock anvil — hammers out clean patches and refactors.",
   },
   mine: {
     id: 'mine',
-    name: 'Runite Rocks',
+    name: 'Varrock East Mine',
     skill: 'Mining',
     color: '#38bdf8',
-    x: 6.6,
-    z: -3.6,
+    x: 7.0,
+    z: -3.0,
     standOffsets: [
-      { x: -1.6, z: 0.8 },
-      { x: -1.2, z: -1.2 },
-      { x: 0.6, z: 1.5 },
+      { x: -1.7, z: 0.8 },
+      { x: -1.3, z: -1.1 },
+      { x: 0.5, z: 1.7 },
     ],
-    examine: 'Rich veins of source code waiting to be grepped and inspected.',
+    examine: 'Rich veins of source code in the Varrock East quarry.',
   },
   altar: {
     id: 'altar',
-    name: 'Runecrafting Altar',
+    name: "Aubury's Rune Circle",
     skill: 'Runecrafting',
     color: '#a855f7',
     x: 0,
-    z: -7.6,
+    z: -6.8,
     standOffsets: [
-      { x: -1.5, z: 1.8 },
-      { x: 0, z: 2.1 },
-      { x: 1.5, z: 1.8 },
+      { x: -1.65, z: 1.85 },
+      { x: 0, z: 2.15 },
+      { x: 1.65, z: 1.85 },
     ],
-    examine: 'A humming local-LLM obelisk. Pure inference, zero cloud latency.',
+    examine: "Aubury's arcane obelisk in Varrock — pure local-LLM inference.",
   },
   combat: {
     id: 'combat',
-    name: 'Combat Dummy',
+    name: 'Varrock Guard Dummies',
     skill: 'Defence',
     color: '#ef4444',
-    x: 6.4,
-    z: 4.4,
+    x: 6.6,
+    z: 4.5,
     standOffsets: [
-      { x: -1.5, z: -0.6 },
-      { x: -1.4, z: 0.9 },
-      { x: 0.2, z: -1.6 },
+      { x: -1.6, z: -0.6 },
+      { x: -1.5, z: 0.9 },
+      { x: 0.2, z: -1.65 },
     ],
-    examine: 'Takes a beating from bash scripts, fuzzers, and test suites.',
+    examine: 'Varrock training dummies taking hits from bash scripts and test suites.',
   },
   pond: {
     id: 'pond',
-    name: 'Fishing Pond',
+    name: 'Varrock Canal Dock',
     skill: 'Fishing',
     color: '#22c55e',
-    x: -6.5,
-    z: 4.6,
+    x: -6.8,
+    z: 4.8,
     standOffsets: [
-      { x: 2.1, z: -0.7 },
-      { x: 1.9, z: 0.8 },
-      { x: 0.5, z: -2.0 },
+      { x: 2.2, z: -0.5 },
+      { x: 2.0, z: 0.8 },
+      { x: 0.6, z: -2.0 },
     ],
-    examine: 'Peaceful waters where idle agents cast a line between prompts.',
+    examine: 'Quiet stone-walled Varrock canal where idle agents cast a line.',
   },
   campfire: {
     id: 'campfire',
-    name: 'Campfire Clearing',
-    skill: 'Firemaking',
+    name: 'Varrock Square Fountain',
+    skill: 'Agility',
     color: '#eab308',
     x: 0,
     z: 1.6,
     standOffsets: [
-      { x: -1.8, z: 0.9 },
-      { x: 1.8, z: 0.9 },
-      { x: 0, z: 2.1 },
-      { x: -1.6, z: -1.1 },
-      { x: 1.6, z: -1.1 },
+      { x: -2.1, z: 1.2 },
+      { x: 2.1, z: 1.2 },
+      { x: 0, z: 2.45 },
+      { x: -2.0, z: -1.1 },
+      { x: 2.0, z: -1.1 },
     ],
-    examine: 'A warm gathering fire in the center of your local workspace.',
+    examine: 'The iconic Varrock Square Fountain — idle agents gather here between prompts.',
   },
 };
 
@@ -107,13 +107,13 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
   }
 
   if (status === 'idle') {
-    const idleSpot = Math.random() < 0.45 ? 'pond' : 'campfire';
+    const idleSpot = Math.random() < 0.35 ? 'pond' : 'campfire';
     return {
       station: idleSpot,
       anim: idleSpot === 'pond' ? 'fish' : 'idle',
-      skill: idleSpot === 'pond' ? 'Fishing' : 'Firemaking',
+      skill: idleSpot === 'pond' ? 'Fishing' : 'Agility',
       xp: 0,
-      label: idleSpot === 'pond' ? 'Fishing (Idle)' : 'Resting by Fire',
+      label: idleSpot === 'pond' ? 'Fishing at Canal' : 'Idle at Fountain',
       chat: '',
     };
   }
@@ -124,7 +124,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
       anim: 'cast',
       skill: 'Runecrafting',
       xp: 35,
-      label: 'Reasoning at Altar',
+      label: "Aubury's Rune Circle",
       chat: 'Channeling local model...',
     };
   }
@@ -142,7 +142,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
       skill: 'Smithing',
       xp: 48,
       label: `Smithing (${toolName})`,
-      chat: `Forging with ${toolName}!`,
+      chat: `Forging via ${toolName}!`,
     };
   }
 
@@ -188,7 +188,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
       skill: 'Magic',
       xp: 42,
       label: 'Summoning Subagent',
-      chat: 'Summoning ally!',
+      chat: 'Summoning Varrock ally!',
     };
   }
 
@@ -222,10 +222,10 @@ export function getExamineLine(agent) {
     return `${agent.name} (lvl-${agent.level || 1}): ${agent.description}`;
   }
   const defaults = {
-    knight: 'Never trusts unsanitized input. Ever.',
-    wizard: 'Maps attack surfaces from the Runecrafting Altar.',
+    knight: 'Sworn defender of Varrock. Never trusts unsanitized input.',
+    wizard: "Studies attack surfaces at Aubury's Rune Circle.",
     ranger: 'Tracks down references across the darkest repositories.',
-    smith: 'Hammers clean patches on the Lumbridge anvil.',
+    smith: "Hammers clean patches at Horvik's Varrock anvil.",
   };
   return `${agent.name} (lvl-${agent.level || 1}): ${defaults[archetype]}`;
 }

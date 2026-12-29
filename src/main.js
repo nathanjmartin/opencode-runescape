@@ -36,36 +36,36 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x88b8d8);
-scene.fog = new THREE.Fog(0x88b8d8, 22, 46);
+scene.background = new THREE.Color(0x9ac5e3);
+scene.fog = new THREE.Fog(0x9ac5e3, 25, 56);
 
-const camera = new THREE.PerspectiveCamera(44, viewport.clientWidth / viewport.clientHeight, 0.1, 120);
-camera.position.set(0, 14.5, 17.5);
+const camera = new THREE.PerspectiveCamera(42, viewport.clientWidth / viewport.clientHeight, 0.1, 140);
+camera.position.set(1.2, 15.2, 20.6);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.target.set(0, 0.7, -0.5);
+controls.target.set(0, 1.2, -1.4);
 controls.minDistance = 7;
-controls.maxDistance = 30;
-controls.maxPolarAngle = Math.PI / 2.25;
-controls.minPolarAngle = 0.35;
+controls.maxDistance = 32;
+controls.maxPolarAngle = Math.PI / 2.22;
+controls.minPolarAngle = 0.32;
 
-// Warm Lumbridge sunlight
-const hemi = new THREE.HemisphereLight(0xbce0ff, 0x3b5426, 0.95);
+// Warm golden-hour RuneLite 117 HD sunlight
+const hemi = new THREE.HemisphereLight(0xcbe6ff, 0x3b4d2b, 1.05);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(0xfff4d6, 1.55);
-sun.position.set(14, 22, 12);
+const sun = new THREE.DirectionalLight(0xffeed0, 1.85);
+sun.position.set(15, 24, 14);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 2;
-sun.shadow.camera.far = 55;
-sun.shadow.camera.left = -16;
-sun.shadow.camera.right = 16;
-sun.shadow.camera.top = 16;
-sun.shadow.camera.bottom = -16;
-sun.shadow.bias = -0.001;
+sun.shadow.camera.far = 64;
+sun.shadow.camera.left = -20;
+sun.shadow.camera.right = 20;
+sun.shadow.camera.top = 20;
+sun.shadow.camera.bottom = -20;
+sun.shadow.bias = -0.0008;
 scene.add(sun);
 
 // --- World, Effects & Roster State ---
@@ -411,8 +411,8 @@ function drawMinimap() {
 }
 
 compassBtn.addEventListener('click', () => {
-  camera.position.set(0, 14.5, 17.5);
-  controls.target.set(0, 0.7, -0.5);
+  camera.position.set(1.2, 15.2, 20.6);
+  controls.target.set(0, 1.2, -1.4);
 });
 
 // --- Demo Simulator & UI Controls ---

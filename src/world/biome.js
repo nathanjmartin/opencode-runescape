@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import { STATIONS } from '../state/mapping.js';
+import { createWorldTextures } from './textures.js';
 
 function flatMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
     color,
-    flatShading: true,
-    roughness: opts.roughness ?? 0.88,
-    metalness: opts.metalness ?? 0.05,
+    flatShading: opts.flatShading ?? true,
+    roughness: opts.roughness ?? 0.84,
+    metalness: opts.metalness ?? 0.06,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
+    map: opts.map ?? null,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
+    side: opts.side ?? THREE.FrontSide,
   });
 }
 
@@ -24,27 +27,87 @@ function tagInteractive(obj, meta) {
   });
 }
 
+function createWaterMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uDeep: { value: new THREE.Color(0x14537c) },
+      uShallow: { value: new THREE.Color(0x3caad0) },
+      uFoam: { value: new THREE.Color(0xe0f7ff) },
+    },
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float w = sin(p.x * 2.8 + uTime * 2.4) * 0.03 + cos(p.z * 3.1 - uTime * 2.0) * 0.025;
+        p.y += w;
+        vWave = w;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uDeep;
+      uniform vec3 uShallow;
+      uniform vec3 uFoam;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        float dist = length(vUv - vec2(0.5)) * 2.0;
+        float ripple = sin(dist * 20.0 - uTime * 3.4) * 0.5 + 0.5;
+        vec3 col = mix(uDeep, uShallow, smoothstep(0.2, 0.95, dist));
+        float glint = smoothstep(0.03, 0.055, vWave + ripple * 0.022);
+        col += vec3(0.35, 0.45, 0.5) * glint;
+        float foam = smoothstep(0.82, 0.98, dist + ripple * 0.06);
+        col = mix(col, uFoam, foam * 0.65);
+        gl_FragColor = vec4(col, 0.9);
+      }
+    `,
+  });
+}
+
 /**
- * Builds the flat-shaded Old School RuneScape clearing biome with
- * six functional skill stations and animated environment props.
+ * Builds an iconic RuneLite 117 HD Varrock Square biome:
+ * - Varrock cobblestone central plaza bordered by trimmed lawns & stone curbing
+ * - Varrock Palace limestone battlements, portcullis gatehouse, twin spire towers & royal blue/gold banners
+ * - Iconic Varrock Square Fountain in the center with tiered stone basin, GLSL animated water & sparkling fountain spray
+ * - Horvik's Tudor timber-and-plaster Smithy with pitched terracotta roof, glowing furnace & chimney smoke
+ * - Aubury's Rune Circle with etched obelisk, four rune pillars, levitating amethyst crystal & magic beam
+ * - Varrock East Mine cliffside outcrop with glowing Runite, Adamant, Mithril & Gold ore veins
+ * - Varrock Guard Training Yard with timber fence, weapon rack & articulated straw dummy
+ * - Stone-walled Varrock Canal Dock with animated GLSL water, pier & fishing bobber
+ * - Varrock street lamp posts, market stalls, drifting clouds & golden fireflies
  */
 export function buildBiome(scene) {
+  const tex = createWorldTextures();
   const biomeGroup = new THREE.Group();
+
   const animated = {
     flames: [],
-    forgeGlow: null,
-    campfireLight: null,
+    torchLights: [],
+    banners: [],
+    forgeLight: null,
     altarCrystal: null,
     altarRing: null,
+    altarBeam: null,
     altarLight: null,
-    water: null,
+    waterMats: [],
+    fountainDrops: [],
+    bobber: null,
     dummyGroup: null,
     dummyWobble: 0,
     trees: [],
+    clouds: [],
+    fireflies: [],
+    smokePuffs: [],
   };
 
-  // --- 1. Terrain with classic OSRS faceted grass tile variation ---
-  const terrainGeo = new THREE.PlaneGeometry(34, 34, 34, 34);
+  // --- 1. Varrock Cobblestone Plaza + City Park Lawns ---
+  const terrainGeo = new THREE.PlaneGeometry(46, 46, 60, 60);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = [];
@@ -53,262 +116,477 @@ export function buildBiome(scene) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-
-    // Gentle hill rim around edges; flat usable clearing inside
     const dist = Math.hypot(x, z);
+
     let y = 0;
-    if (dist > 11.5) {
-      y = Math.sin(x * 0.45) * 0.35 + Math.cos(z * 0.4) * 0.35 + (dist - 11.5) * 0.16;
-    } else {
-      y = (Math.sin(x * 0.7) * Math.cos(z * 0.7)) * 0.06;
+    if (dist > 13.8) {
+      y = (dist - 13.8) * 0.18 + Math.sin(x * 0.4) * 0.28;
     }
 
-    // Slight depression for the fishing pond
+    // Varrock canal basin on south-west
     const pondDist = Math.hypot(x - STATIONS.pond.x, z - STATIONS.pond.z);
     if (pondDist < 3.4) {
-      y -= (3.4 - pondDist) * 0.22;
+      y -= (3.4 - pondDist) * 0.35;
     }
-
     pos.setY(i, y);
 
-    // Tile-based OSRS vertex colors (grass, sandy pond shore, dirt paths)
-    const isDirtPath =
-      (Math.abs(x) < 1.15 && z > -7.5 && z < 4.0) ||
-      (Math.abs(z - 1.5) < 1.0 && Math.abs(x) < 6.4) ||
-      (Math.abs(z + 3.4) < 0.95 && Math.abs(x) < 6.5) ||
-      Math.hypot(x - STATIONS.campfire.x, z - STATIONS.campfire.z) < 2.6;
+    // Varrock Square cobblestone courtyard & radiating stone avenues
+    const inPlaza = Math.abs(x) < 4.8 && Math.abs(z - 1.4) < 4.5;
+    const onAvenue =
+      (Math.abs(x) < 1.85 && z > -12.5 && z < 11.5) ||
+      (Math.abs(z - 1.5) < 1.55 && Math.abs(x) < 11.0) ||
+      (Math.abs(z + 2.8) < 1.35 && Math.abs(x) < 8.5);
+    const onBorderTrim =
+      (Math.abs(x) < 5.2 && Math.abs(z - 1.4) < 4.9 && !inPlaza);
 
-    if (pondDist < 3.55) {
-      color.setHex(pondDist < 2.6 ? 0x9b895c : 0xbca675);
-    } else if (isDirtPath) {
-      const shade = ((Math.floor(x) + Math.floor(z)) & 1) ? 0x9c845a : 0x8f774f;
-      color.setHex(shade);
+    if (pondDist < 3.4) {
+      color.setHex(0x6d685e);
+    } else if (onBorderTrim) {
+      color.setHex(0x9a958b);
+    } else if (inPlaza || onAvenue) {
+      const tile = ((Math.floor(x * 1.4) + Math.floor(z * 1.4)) & 1) ? 0x8d8980 : 0x7e7a71;
+      color.setHex(tile);
     } else {
-      const checker = ((Math.floor(x) + Math.floor(z)) & 1) ? 0x4f7f31 : 0x45742a;
-      color.setHex(checker);
-      if (dist > 12) color.offsetHSL(0, -0.04, -0.05);
+      const grass = ((Math.floor(x) + Math.floor(z)) & 1) ? 0x4f7f30 : 0x457128;
+      color.setHex(grass);
     }
     colors.push(color.r, color.g, color.b);
   }
   terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
 
-  const terrainMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-    roughness: 0.95,
-    metalness: 0.02,
-  });
-  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+  const terrain = new THREE.Mesh(
+    terrainGeo,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: tex.grassDetail,
+      flatShading: true,
+      roughness: 0.92,
+      metalness: 0.03,
+    })
+  );
   terrain.receiveShadow = true;
   biomeGroup.add(terrain);
 
-  // --- 2. Station: Campfire Hub (Idle) ---
-  const campfire = new THREE.Group();
-  campfire.position.set(STATIONS.campfire.x, 0.02, STATIONS.campfire.z);
+  // Decorative Varrock Square stone curb corners + streetlamp posts
+  const stoneMat = flatMat(0x9b968c, { map: tex.stoneWall, flatShading: false, roughness: 0.88 });
+  const darkStoneMat = flatMat(0x6c6860, { roughness: 0.9 });
+  const timberMat = flatMat(0x6b4527, { map: tex.timber, flatShading: false });
+  const roofMat = flatMat(0xb8553a, { map: tex.roofTile, flatShading: false, roughness: 0.82 });
 
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), flatMat(0x6d6c68));
-    stone.position.set(Math.cos(a) * 0.72, 0.12, Math.sin(a) * 0.72);
-    stone.scale.set(1.1, 0.7, 1);
-    campfire.add(stone);
-  }
-  for (let i = 0; i < 4; i++) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.05, 6), flatMat(0x52341c));
-    log.rotation.z = Math.PI / 2 - 0.25;
-    log.rotation.y = (i * Math.PI) / 2 + 0.3;
-    log.position.y = 0.16;
-    campfire.add(log);
-  }
-  const outerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.42, 1.05, 5),
-    flatMat(0xff6b1a, { emissive: 0xff5500, emissiveIntensity: 0.9, roughness: 0.4 })
-  );
-  outerFlame.position.y = 0.56;
-  campfire.add(outerFlame);
-  const innerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 0.72, 5),
-    flatMat(0xffdd44, { emissive: 0xffcc00, emissiveIntensity: 1.1, roughness: 0.3 })
-  );
-  innerFlame.position.y = 0.46;
-  campfire.add(innerFlame);
-  animated.flames.push(outerFlame, innerFlame);
-
-  const campfireLight = new THREE.PointLight(0xff8c2b, 2.2, 9);
-  campfireLight.position.set(0, 1.1, 0);
-  campfire.add(campfireLight);
-  animated.campfireLight = campfireLight;
-
-  // Sitting logs around campfire
-  for (const bench of [
-    { x: -1.9, z: 0.9, ry: 0.55 },
-    { x: 1.9, z: 0.9, ry: -0.55 },
-  ]) {
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 1.65, 7), flatMat(0x5c3c22));
-    seat.rotation.z = Math.PI / 2;
-    seat.rotation.y = bench.ry;
-    seat.position.set(bench.x, 0.22, bench.z);
-    campfire.add(seat);
+  for (const [lx, lz] of [[-4.8, -2.8], [4.8, -2.8], [-4.8, 5.6], [4.8, 5.6]]) {
+    const lamp = new THREE.Group();
+    lamp.position.set(lx, 0, lz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.42), darkStoneMat);
+    base.position.y = 0.22;
+    lamp.add(base);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.8, 6), flatMat(0x2d3036, { metalness: 0.6 }));
+    pole.position.y = 1.6;
+    lamp.add(pole);
+    const globe = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      flatMat(0xffe082, { emissive: 0xffb300, emissiveIntensity: 1.7 })
+    );
+    globe.position.y = 3.1;
+    lamp.add(globe);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 6), flatMat(0x26292e, { metalness: 0.6 }));
+    cap.position.y = 3.38;
+    lamp.add(cap);
+    const light = new THREE.PointLight(0xffb74d, 1.5, 9);
+    light.position.y = 3.05;
+    lamp.add(light);
+    animated.torchLights.push(light);
+    biomeGroup.add(lamp);
   }
 
-  tagInteractive(campfire, { type: 'station', id: 'campfire', name: STATIONS.campfire.name });
-  biomeGroup.add(campfire);
+  // --- 2. Varrock Palace Gatehouse & Limestone Walls (North Backdrop) ---
+  const palace = new THREE.Group();
+  palace.position.set(0, 0, -12.6);
 
-  // --- 3. Station: Smithing Forge & Anvil (Edit / Write) ---
+  // Central Palace Archway & Iron Portcullis
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 1.7), stoneMat);
+  archTop.position.set(0, 4.4, 0);
+  archTop.castShadow = true;
+  palace.add(archTop);
+
+  // Portcullis iron bars
+  for (let b = -3; b <= 3; b++) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 5), flatMat(0x272a30, { metalness: 0.8 }));
+    bar.position.set(b * 0.42, 2.1, 0);
+    palace.add(bar);
+  }
+  // Golden Varrock crest above arch
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), flatMat(0xeab308, { metalness: 0.75, roughness: 0.25 }));
+  crest.position.set(0, 4.4, 0.92);
+  palace.add(crest);
+
+  for (const side of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.8, 1.5), stoneMat);
+    wall.position.set(side * 8.2, 1.9, 0);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    palace.add(wall);
+
+    // Merlons along the Varrock city walls
+    for (let m = 0; m < 6; m++) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.75, 1.62), darkStoneMat);
+      merlon.position.set(side * (4.2 + m * 1.65), 4.15, 0);
+      merlon.castShadow = true;
+      palace.add(merlon);
+    }
+
+    // Twin Varrock Palace Round Towers with red-terracotta roofs
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 6.4, 10), stoneMat);
+    tower.position.set(side * 3.55, 3.2, 0.3);
+    tower.castShadow = true;
+    tower.receiveShadow = true;
+    palace.add(tower);
+
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 10), roofMat);
+    spire.position.set(side * 3.55, 7.75, 0.3);
+    spire.castShadow = true;
+    palace.add(spire);
+
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), flatMat(0xeab308, { metalness: 0.8 }));
+    finial.position.set(side * 3.55, 9.4, 0.3);
+    palace.add(finial);
+
+    // Royal Varrock Blue & Gold Banners
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.06), flatMat(0x1d4ed8, { roughness: 0.7 }));
+    banner.position.set(side * 3.55, 3.7, 2.02);
+    palace.add(banner);
+    const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.08), flatMat(0xfacc15, { metalness: 0.5 }));
+    goldStripe.position.set(side * 3.55, 3.7, 2.03);
+    palace.add(goldStripe);
+    animated.banners.push({ mesh: banner, phase: side });
+
+    // Glowing Palace Gatehouse Torches
+    const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.7, 5), flatMat(0x2c241b));
+    bracket.rotation.x = 0.45;
+    bracket.position.set(side * 2.15, 2.8, 1.35);
+    palace.add(bracket);
+    const tFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.2, 0.5, 5),
+      flatMat(0xffaa22, { emissive: 0xff6600, emissiveIntensity: 1.6 })
+    );
+    tFlame.position.set(side * 2.15, 3.15, 1.55);
+    palace.add(tFlame);
+    animated.flames.push(tFlame);
+
+    const tLight = new THREE.PointLight(0xff8c2b, 1.9, 9);
+    tLight.position.set(side * 2.15, 3.2, 1.85);
+    palace.add(tLight);
+    animated.torchLights.push(tLight);
+  }
+  biomeGroup.add(palace);
+
+  // --- 3. Station: Iconic Varrock Square Fountain (Idle Centerpiece) ---
+  const fountain = new THREE.Group();
+  fountain.position.set(STATIONS.campfire.x, 0.02, STATIONS.campfire.z);
+
+  // Octagonal stepped limestone rim
+  const rimOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.52, 8), stoneMat);
+  rimOuter.position.y = 0.26;
+  fountain.add(rimOuter);
+  const rimInner = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.54, 8), darkStoneMat);
+  rimInner.position.y = 0.27;
+  fountain.add(rimInner);
+
+  // Sparkling animated GLSL water inside fountain
+  const fWaterMat = createWaterMaterial();
+  const fWaterGeo = new THREE.CircleGeometry(1.4, 16);
+  fWaterGeo.rotateX(-Math.PI / 2);
+  const fWater = new THREE.Mesh(fWaterGeo, fWaterMat);
+  fWater.position.y = 0.56;
+  fountain.add(fWater);
+  animated.waterMats.push(fWaterMat);
+
+  // Tiered central stone pedestal & upper bowl
+  const fPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 1.45, 8), stoneMat);
+  fPedestal.position.y = 0.95;
+  fountain.add(fPedestal);
+  const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.32, 0.34, 8), stoneMat);
+  fBowl.position.y = 1.62;
+  fountain.add(fBowl);
+  const fSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.72, 8), darkStoneMat);
+  fSpire.position.y = 2.05;
+  fountain.add(fSpire);
+
+  // Animated water arcs / droplets splashing from the top spire
+  for (let d = 0; d < 12; d++) {
+    const drop = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.09, 0),
+      flatMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 0.65, transparent: true, opacity: 0.85 })
+    );
+    fountain.add(drop);
+    animated.fountainDrops.push({ mesh: drop, angle: (d / 12) * Math.PI * 2, phase: (d % 3) * 0.33 });
+  }
+
+  // Varrock Square stone benches facing the fountain
+  for (const [bx, bz, ry] of [[-2.4, 1.2, 0.5], [2.4, 1.2, -0.5]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.48), stoneMat);
+    bench.position.set(bx, 0.18, bz);
+    bench.rotation.y = ry;
+    fountain.add(bench);
+  }
+
+  tagInteractive(fountain, { type: 'station', id: 'campfire', name: STATIONS.campfire.name });
+  biomeGroup.add(fountain);
+
+  // --- 4. Station: Horvik's Varrock Smithy & Anvil (Edit / Write) ---
   const smithy = new THREE.Group();
   smithy.position.set(STATIONS.anvil.x, 0.02, STATIONS.anvil.z);
 
-  // Stone furnace behind anvil
-  const furnaceBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 1.5), flatMat(0x69645d));
-  furnaceBase.position.set(-0.9, 0.75, -1.2);
-  smithy.add(furnaceBase);
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 1.0), flatMat(0x5a554e));
-  chimney.position.set(-0.9, 2.2, -1.35);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 4.0), darkStoneMat);
+  slab.position.set(-0.35, 0.09, -0.35);
+  smithy.add(slab);
+
+  for (const [px, pz] of [[-2.4, -2.1], [1.7, -2.1], [-2.4, 1.3], [1.7, 1.3]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.7, 0.24), timberMat);
+    post.position.set(px, 1.45, pz);
+    smithy.add(post);
+  }
+  const backWall = new THREE.Mesh(
+    new THREE.BoxGeometry(4.3, 2.6, 0.24),
+    flatMat(0xffffff, { map: tex.plaster, flatShading: false })
+  );
+  backWall.position.set(-0.35, 1.4, -2.1);
+  smithy.add(backWall);
+
+  // Pitched Varrock terracotta roof
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.2, 2.55), roofMat);
+  roofL.position.set(-0.35, 3.25, -1.32);
+  roofL.rotation.x = -0.45;
+  smithy.add(roofL);
+  const roofR = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.2, 2.55), roofMat);
+  roofR.position.set(-0.35, 3.25, 0.62);
+  roofR.rotation.x = 0.45;
+  smithy.add(roofR);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.26, 0.26), timberMat);
+  ridge.position.set(-0.35, 3.82, -0.35);
+  smithy.add(ridge);
+
+  // Brick Furnace + Tall Chimney with Smoke
+  const furnace = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.7, 1.45), stoneMat);
+  furnace.position.set(-1.35, 0.95, -1.2);
+  smithy.add(furnace);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.5, 0.95), stoneMat);
+  chimney.position.set(-1.35, 3.2, -1.4);
   smithy.add(chimney);
   const coals = new THREE.Mesh(
-    new THREE.BoxGeometry(0.95, 0.55, 0.4),
-    flatMat(0xff5a00, { emissive: 0xff4500, emissiveIntensity: 1.2 })
+    new THREE.BoxGeometry(0.98, 0.56, 0.35),
+    flatMat(0xff6200, { emissive: 0xff4500, emissiveIntensity: 1.8 })
   );
-  coals.position.set(-0.9, 0.55, -0.45);
+  coals.position.set(-1.35, 0.72, -0.46);
   smithy.add(coals);
 
-  const forgeGlow = new THREE.PointLight(0xff6b1a, 2.0, 8);
-  forgeGlow.position.set(-0.9, 0.9, -0.1);
-  smithy.add(forgeGlow);
-  animated.forgeGlow = forgeGlow;
+  const forgeLight = new THREE.PointLight(0xff6b1a, 3.0, 10);
+  forgeLight.position.set(-1.1, 1.15, 0.15);
+  smithy.add(forgeLight);
+  animated.forgeLight = forgeLight;
 
-  // Anvil on oak stump
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.58, 7), flatMat(0x593a20));
-  stump.position.set(0.35, 0.29, 0.15);
+  for (let s = 0; s < 5; s++) {
+    const puff = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.3, 0),
+      flatMat(0xd6d3d1, { transparent: true, opacity: 0.4, roughness: 1 })
+    );
+    puff.position.set(-1.35, 5.0 + s * 0.65, -1.4);
+    smithy.add(puff);
+    animated.smokePuffs.push({ mesh: puff, offset: s * 0.2 });
+  }
+
+  // Sculpted Anvil + Quench Barrel
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.52, 0.62, 8), timberMat);
+  stump.position.set(0.55, 0.4, 0.15);
   smithy.add(stump);
-  const anvilBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.36), flatMat(0x3a3f47, { metalness: 0.65, roughness: 0.45 }));
-  anvilBase.position.set(0.35, 0.68, 0.15);
-  smithy.add(anvilBase);
-  const anvilTop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.42), flatMat(0x4f5661, { metalness: 0.7, roughness: 0.38 }));
-  anvilTop.position.set(0.35, 0.88, 0.15);
-  smithy.add(anvilTop);
-  const anvilHorn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 4), flatMat(0x4f5661, { metalness: 0.7, roughness: 0.38 }));
+  const anvilFoot = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.4), flatMat(0x3a3f47, { metalness: 0.78, roughness: 0.32 }));
+  anvilFoot.position.set(0.55, 0.82, 0.15);
+  smithy.add(anvilFoot);
+  const anvilBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.28, 0.46), flatMat(0x525b68, { metalness: 0.82, roughness: 0.28 }));
+  anvilBody.position.set(0.55, 1.06, 0.15);
+  smithy.add(anvilBody);
+  const anvilHorn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 5), flatMat(0x5c6675, { metalness: 0.82, roughness: 0.28 }));
   anvilHorn.rotation.z = -Math.PI / 2;
-  anvilHorn.position.set(0.95, 0.88, 0.15);
+  anvilHorn.position.set(1.22, 1.06, 0.15);
   smithy.add(anvilHorn);
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.82, 8), timberMat);
+  barrel.position.set(1.3, 0.52, -1.15);
+  smithy.add(barrel);
 
   tagInteractive(smithy, { type: 'station', id: 'anvil', name: STATIONS.anvil.name });
   biomeGroup.add(smithy);
 
-  // --- 4. Station: Runite & Iron Mining Outcrop (Read / Grep / Glob) ---
+  // --- 5. Station: Varrock East Mine (Read / Grep / Glob) ---
   const mine = new THREE.Group();
   mine.position.set(STATIONS.mine.x, 0.02, STATIONS.mine.z);
 
-  const rockConfigs = [
-    { x: 0, z: 0, s: 1.15, ore: 0x38bdf8 },
-    { x: 1.45, z: -0.65, s: 0.95, ore: 0xd97706 },
-    { x: -0.95, z: -1.15, s: 0.82, ore: 0x38bdf8 },
-    { x: 0.75, z: 1.15, s: 0.72, ore: 0x94a3b8 },
+  const rockClusters = [
+    { x: 0.2, z: -0.2, s: 1.5, ore: 0x38bdf8, col: 0x5c616a },   // Runite
+    { x: 1.9, z: -0.95, s: 1.28, ore: 0x22c55e, col: 0x50555d }, // Adamant
+    { x: -0.95, z: -1.45, s: 1.05, ore: 0x60a5fa, col: 0x646972 }, // Mithril
+    { x: 1.15, z: 1.25, s: 0.95, ore: 0xf59e0b, col: 0x5a5e66 }, // Gold
   ];
-  for (const r of rockConfigs) {
-    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(r.s, 0), flatMat(0x5e6268));
+  for (const r of rockClusters) {
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(r.s, 0), flatMat(r.col, { roughness: 0.92 }));
     boulder.position.set(r.x, r.s * 0.58, r.z);
-    boulder.scale.set(1.15, 0.85, 1.0);
-    boulder.rotation.set(0.2, r.x * 1.4, 0.1);
+    boulder.scale.set(1.2, 0.94, 1.05);
+    boulder.rotation.set(0.25, r.x * 1.5, 0.12);
     mine.add(boulder);
 
-    // Ore chunks jutting out
-    for (let k = 0; k < 3; k++) {
-      const a = k * 2.1 + r.x;
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.55 + r.x;
       const vein = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22 * r.s, 0),
-        flatMat(r.ore, { metalness: 0.5, roughness: 0.35, emissive: r.ore, emissiveIntensity: 0.18 })
+        new THREE.OctahedronGeometry(0.25 * r.s, 0),
+        flatMat(r.ore, { metalness: 0.55, roughness: 0.25, emissive: r.ore, emissiveIntensity: 0.48 })
       );
-      vein.position.set(r.x + Math.cos(a) * r.s * 0.78, r.s * 0.72, r.z + Math.sin(a) * r.s * 0.72);
+      vein.position.set(
+        r.x + Math.cos(a) * r.s * 0.8,
+        r.s * (0.55 + (k % 2) * 0.28),
+        r.z + Math.sin(a) * r.s * 0.8
+      );
       mine.add(vein);
     }
   }
 
-  // Wooden mining crate
-  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.72, 0.8), flatMat(0x7c552e));
-  crate.position.set(-1.3, 0.36, 0.95);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.76, 0.88), timberMat);
+  crate.position.set(-1.35, 0.38, 1.05);
   crate.rotation.y = 0.35;
   mine.add(crate);
+
+  const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.3, 6), timberMat);
+  lPost.position.set(-1.55, 1.15, -0.35);
+  mine.add(lPost);
+  const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.08), timberMat);
+  lArm.position.set(-1.28, 2.2, -0.35);
+  mine.add(lArm);
+  const lantern = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.22, 0),
+    flatMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.6 })
+  );
+  lantern.position.set(-1.05, 1.98, -0.35);
+  mine.add(lantern);
+  const mineLight = new THREE.PointLight(0xfacc15, 1.6, 8);
+  mineLight.position.set(-1.05, 1.92, -0.35);
+  mine.add(mineLight);
 
   tagInteractive(mine, { type: 'station', id: 'mine', name: STATIONS.mine.name });
   biomeGroup.add(mine);
 
-  // --- 5. Station: Runecrafting Altar (Thinking / Reasoning) ---
+  // --- 6. Station: Aubury's Rune Circle (Thinking / Local LLM) ---
   const altar = new THREE.Group();
-  altar.position.set(STATIONS.altar.x, 0.02, STATIONS.altar.z);
+  altar.position.set(STATIONS.altar.x, 0.06, STATIONS.altar.z);
 
-  const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.6, 0.28, 8), flatMat(0x6b7078));
-  dais1.position.y = 0.14;
+  const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.95, 0.3, 8), stoneMat);
+  dais1.position.y = 0.15;
   altar.add(dais1);
-  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 0.3, 8), flatMat(0x7c828b));
-  dais2.position.y = 0.42;
+  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.3, 8), darkStoneMat);
+  dais2.position.y = 0.44;
   altar.add(dais2);
 
-  const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 1.7, 6), flatMat(0x525866));
-  obelisk.position.y = 1.32;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.05, 0.46), stoneMat);
+    pillar.position.set(Math.cos(a) * 2.1, 1.25, Math.sin(a) * 2.1);
+    pillar.rotation.y = a;
+    altar.add(pillar);
+
+    const runeCap = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.25 })
+    );
+    runeCap.position.set(Math.cos(a) * 2.1, 2.52, Math.sin(a) * 2.1);
+    altar.add(runeCap);
+  }
+
+  const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 2.0, 6), flatMat(0x4c5261));
+  obelisk.position.y = 1.55;
   altar.add(obelisk);
 
   const crystal = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.55, 0),
-    flatMat(0xa855f7, { emissive: 0x9333ea, emissiveIntensity: 0.95, roughness: 0.25 })
+    new THREE.OctahedronGeometry(0.68, 0),
+    flatMat(0xc084fc, { emissive: 0x9333ea, emissiveIntensity: 1.45, roughness: 0.2 })
   );
-  crystal.position.y = 2.75;
+  crystal.position.y = 3.25;
   altar.add(crystal);
   animated.altarCrystal = crystal;
 
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.56, 6.8, 8, 1, true),
+    flatMat(0xa855f7, {
+      emissive: 0x9333ea,
+      emissiveIntensity: 1.1,
+      transparent: true,
+      opacity: 0.2,
+      side: THREE.DoubleSide,
+    })
+  );
+  beam.position.y = 4.65;
+  altar.add(beam);
+  animated.altarBeam = beam;
+
   const runeRing = new THREE.Group();
-  runeRing.position.y = 2.45;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
+  runeRing.position.y = 3.0;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
     const shard = new THREE.Mesh(
-      new THREE.TetrahedronGeometry(0.18, 0),
-      flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9 })
+      new THREE.TetrahedronGeometry(0.2, 0),
+      flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.25 })
     );
-    shard.position.set(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15);
+    shard.position.set(Math.cos(a) * 1.4, Math.sin(i) * 0.12, Math.sin(a) * 1.4);
     runeRing.add(shard);
   }
   altar.add(runeRing);
   animated.altarRing = runeRing;
 
-  const altarLight = new THREE.PointLight(0xa855f7, 2.0, 9);
-  altarLight.position.set(0, 2.8, 0);
+  const altarLight = new THREE.PointLight(0xa855f7, 3.0, 12);
+  altarLight.position.set(0, 3.25, 0);
   altar.add(altarLight);
   animated.altarLight = altarLight;
 
   tagInteractive(altar, { type: 'station', id: 'altar', name: STATIONS.altar.name });
   biomeGroup.add(altar);
 
-  // --- 6. Station: Combat Training Dummy (Bash / Tests / Scans) ---
+  // --- 7. Station: Varrock Guard Training Yard (Bash / Tests) ---
   const combat = new THREE.Group();
   combat.position.set(STATIONS.combat.x, 0.02, STATIONS.combat.z);
 
-  const ringBase = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.8, 0.08, 10), flatMat(0x8c714c));
-  ringBase.position.y = 0.04;
-  combat.add(ringBase);
+  const sandPit = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.45, 0.08, 12), flatMat(0xb69562));
+  sandPit.position.y = 0.04;
+  combat.add(sandPit);
+
+  for (let i = 0; i < 5; i++) {
+    const a = -0.6 + i * 0.55;
+    const fp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.08, 0.16), timberMat);
+    fp.position.set(Math.cos(a) * 2.35, 0.54, Math.sin(a) * 2.35);
+    combat.add(fp);
+  }
 
   const dummyGroup = new THREE.Group();
   dummyGroup.position.set(0, 0.08, 0);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.9, 6), flatMat(0x5c3c22));
-  post.position.y = 0.95;
-  dummyGroup.add(post);
-  const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.5, 6), flatMat(0x5c3c22));
-  crossbar.rotation.z = Math.PI / 2;
-  crossbar.position.y = 1.45;
-  dummyGroup.add(crossbar);
-  const strawBody = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.95, 7), flatMat(0xcfa558));
-  strawBody.position.y = 1.25;
+  const dPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 2.05, 6), timberMat);
+  dPost.position.y = 1.02;
+  dummyGroup.add(dPost);
+  const dBar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 6), timberMat);
+  dBar.rotation.z = Math.PI / 2;
+  dBar.position.y = 1.5;
+  dummyGroup.add(dBar);
+  const strawBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 1.0, 8), flatMat(0xd4a957));
+  strawBody.position.y = 1.3;
   dummyGroup.add(strawBody);
-  const strawHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), flatMat(0xdcb466));
-  strawHead.position.y = 1.95;
+  const strawHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), flatMat(0xe0b768));
+  strawHead.position.y = 2.02;
   dummyGroup.add(strawHead);
-  const targetShield = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 8), flatMat(0xb91c1c));
+  const guardHelm = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.28, 8), flatMat(0x7c8594, { metalness: 0.78 }));
+  guardHelm.position.y = 2.22;
+  dummyGroup.add(guardHelm);
+  const targetShield = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.09, 10), flatMat(0xb91c1c));
   targetShield.rotation.x = Math.PI / 2;
-  targetShield.position.set(0, 1.25, 0.4);
+  targetShield.position.set(0, 1.3, 0.44);
   dummyGroup.add(targetShield);
-  const bullseye = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.09, 8), flatMat(0xfef08a));
+  const bullseye = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 10), flatMat(0xfef08a));
   bullseye.rotation.x = Math.PI / 2;
-  bullseye.position.set(0, 1.25, 0.41);
+  bullseye.position.set(0, 1.3, 0.45);
   dummyGroup.add(bullseye);
 
   combat.add(dummyGroup);
@@ -317,92 +595,134 @@ export function buildBiome(scene) {
   tagInteractive(combat, { type: 'station', id: 'combat', name: STATIONS.combat.name });
   biomeGroup.add(combat);
 
-  // --- 7. Station: Fishing Pond & Jetty (Idle) ---
+  // --- 8. Station: Stone-Walled Varrock Canal Dock (Idle Fishing) ---
   const pond = new THREE.Group();
   pond.position.set(STATIONS.pond.x, 0, STATIONS.pond.z);
 
-  const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.65, 2.5, 0.12, 14),
-    flatMat(0x28749e, { roughness: 0.22, metalness: 0.25, transparent: true, opacity: 0.88 })
-  );
-  water.position.y = -0.18;
-  water.receiveShadow = true;
+  // Stone canal curbing ring around pond
+  const canalRim = new THREE.Mesh(new THREE.TorusGeometry(2.95, 0.24, 6, 18), stoneMat);
+  canalRim.rotation.x = Math.PI / 2;
+  canalRim.position.y = 0.02;
+  pond.add(canalRim);
+
+  const waterMat = createWaterMaterial();
+  const waterGeo = new THREE.CircleGeometry(2.9, 28);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.position.y = -0.2;
   pond.add(water);
-  animated.water = water;
+  animated.waterMats.push(waterMat);
 
-  // Wooden dock plank
-  const dock = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.95), flatMat(0x6e4b2a));
-  dock.position.set(1.9, 0.05, 0.05);
-  pond.add(dock);
+  for (let p = 0; p < 5; p++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 1.15), timberMat);
+    plank.position.set(1.25 + p * 0.38, 0.08, 0.0);
+    pond.add(plank);
+  }
+  const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 7), flatMat(0xef4444, { emissive: 0x991b1b, emissiveIntensity: 0.3 }));
+  bobber.position.set(-0.2, -0.16, 0.3);
+  pond.add(bobber);
+  animated.bobber = bobber;
 
-  // Reeds & lily pads
-  for (const pad of [
-    { x: -0.9, z: -0.6 },
-    { x: -1.4, z: 0.4 },
-    { x: 0.4, z: 1.2 },
-  ]) {
-    const lily = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 7), flatMat(0x2e7d32));
-    lily.position.set(pad.x, -0.1, pad.z);
+  for (const [lx, lz, s] of [[-1.1, -0.7, 0.32], [-1.5, 0.5, 0.25], [0.2, 1.4, 0.28]]) {
+    const lily = new THREE.Mesh(new THREE.CylinderGeometry(s, s, 0.04, 8), flatMat(0x2e7d32));
+    lily.position.set(lx, -0.15, lz);
     pond.add(lily);
   }
 
   tagInteractive(pond, { type: 'station', id: 'pond', name: STATIONS.pond.name, castShadow: false });
   biomeGroup.add(pond);
 
-  // --- 8. Perimeter Low-Poly RuneScape Trees & Fence Posts ---
+  // --- 9. Classic Varrock Market Stall (South-West Square Edge) ---
+  const stall = new THREE.Group();
+  stall.position.set(-2.2, 0.02, 7.6);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 1.0), timberMat);
+  counter.position.y = 0.45;
+  stall.add(counter);
+  for (const [sx, sz] of [[-1.05, -0.4], [1.05, -0.4], [-1.05, 0.4], [1.05, 0.4]]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), timberMat);
+    p.position.set(sx, 1.1, sz);
+    stall.add(p);
+  }
+  // Striped red/cream Varrock tea/silk stall awning
+  for (let i = 0; i < 5; i++) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.08, 1.35),
+      flatMat(i % 2 === 0 ? 0xb91c1c : 0xfef3c7, { roughness: 0.85 })
+    );
+    stripe.position.set(-1.0 + i * 0.5, 2.24, 0);
+    stripe.rotation.x = 0.18;
+    stall.add(stripe);
+  }
+  biomeGroup.add(stall);
+
+  // --- 10. Varrock Courtyard Oaks, Pines, Fireflies & Clouds ---
   const treeSpots = [
-    [-11.5, -9.5, 1.2, 'oak'],
-    [-8.2, -10.8, 0.95, 'pine'],
-    [8.8, -10.5, 1.15, 'oak'],
-    [11.8, -7.2, 1.05, 'pine'],
-    [12.0, 0.5, 1.15, 'oak'],
-    [11.2, 9.2, 1.0, 'pine'],
-    [4.5, 11.2, 1.1, 'oak'],
-    [-3.5, 11.4, 0.95, 'pine'],
-    [-11.6, 8.8, 1.2, 'oak'],
-    [-12.2, 0.8, 1.0, 'pine'],
-    [-11.8, -3.5, 0.85, 'pine'],
-    [4.2, -11.4, 0.9, 'pine'],
+    [-12.4, -8.5, 1.25, 'oak'],
+    [12.4, -8.2, 1.2, 'oak'],
+    [12.8, 0.8, 1.25, 'oak'],
+    [11.8, 9.2, 1.1, 'pine'],
+    [5.2, 11.4, 1.15, 'oak'],
+    [-5.8, 11.4, 1.05, 'oak'],
+    [-12.4, 8.8, 1.25, 'oak'],
+    [-12.8, 0.6, 1.05, 'pine'],
+    [-12.2, -3.8, 0.95, 'pine'],
   ];
 
   for (const [tx, tz, scale, kind] of treeSpots) {
     const tree = new THREE.Group();
-    tree.position.set(tx, 0.15, tz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.34 * scale, 1.8 * scale, 6), flatMat(0x523620));
-    trunk.position.y = 0.9 * scale;
+    tree.position.set(tx, 0.12, tz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.38 * scale, 2.1 * scale, 7), flatMat(0x523620));
+    trunk.position.y = 1.05 * scale;
     trunk.castShadow = true;
     tree.add(trunk);
 
     if (kind === 'oak') {
-      const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 * scale, 0), flatMat(0x356e28));
-      crown1.position.y = 2.35 * scale;
-      crown1.castShadow = true;
-      tree.add(crown1);
-      const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 * scale, 0), flatMat(0x428230));
-      crown2.position.set(0.55 * scale, 2.75 * scale, 0.3 * scale);
-      crown2.castShadow = true;
-      tree.add(crown2);
+      for (const [ox, oy, oz, rad, col] of [
+        [0, 2.55, 0, 1.45, 0x2f6b24],
+        [0.72, 2.9, 0.35, 1.0, 0x3f7f2d],
+        [-0.65, 2.75, -0.3, 0.95, 0x377427],
+      ]) {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col));
+        crown.position.set(ox * scale, oy * scale, oz * scale);
+        crown.castShadow = true;
+        tree.add(crown);
+      }
     } else {
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.3 * scale, 1.9 * scale, 6), flatMat(0x285923));
-      c1.position.y = 2.1 * scale;
-      c1.castShadow = true;
-      tree.add(c1);
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.95 * scale, 1.7 * scale, 6), flatMat(0x336d2b));
-      c2.position.y = 3.1 * scale;
-      c2.castShadow = true;
-      tree.add(c2);
+      for (const [oy, rad, ht, col] of [
+        [2.05, 1.45, 1.9, 0x235220],
+        [3.15, 1.12, 1.75, 0x2e6427],
+        [4.1, 0.72, 1.45, 0x3b7730],
+      ]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 7), flatMat(col));
+        cone.position.y = oy * scale;
+        cone.castShadow = true;
+        tree.add(cone);
+      }
     }
-    animated.trees.push({ group: tree, phase: tx * 0.7 + tz * 0.3 });
+    animated.trees.push({ group: tree, phase: tx * 0.5 + tz * 0.4 });
     biomeGroup.add(tree);
   }
 
-  // Rustic wooden fence segments along the back edge
-  for (let fx = -9; fx <= 9; fx += 3) {
-    if (Math.abs(fx) < 4) continue;
-    const postMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 0.18), flatMat(0x634427));
-    postMesh.position.set(fx, 0.55, -10.2);
-    postMesh.castShadow = true;
-    biomeGroup.add(postMesh);
+  for (let i = 0; i < 16; i++) {
+    const ff = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    const base = new THREE.Vector3((Math.random() - 0.5) * 18, 1.0 + Math.random() * 2.5, (Math.random() - 0.5) * 16);
+    ff.position.copy(base);
+    biomeGroup.add(ff);
+    animated.fireflies.push({ mesh: ff, base, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.7 });
+  }
+
+  for (let c = 0; c < 6; c++) {
+    const cloud = new THREE.Group();
+    const cMat = flatMat(0xfff7ed, { roughness: 1, transparent: true, opacity: 0.82 });
+    for (const [cx, cy, cz, r] of [[0, 0, 0, 1.7], [1.45, -0.15, 0.2, 1.2], [-1.4, -0.2, -0.15, 1.15]]) {
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), cMat);
+      puff.position.set(cx, cy, cz);
+      puff.scale.set(1.3, 0.65, 0.95);
+      cloud.add(puff);
+    }
+    cloud.position.set(-22 + c * 9, 13.5 + (c % 3) * 1.4, -14 + (c % 2) * 8);
+    biomeGroup.add(cloud);
+    animated.clouds.push({ group: cloud, speed: 0.35 + (c % 3) * 0.14 });
   }
 
   scene.add(biomeGroup);
@@ -413,35 +733,64 @@ export function buildBiome(scene) {
       animated.dummyWobble = 1.0;
     },
     update(time, dt) {
-      // Flicker campfire & forge lights
-      const flicker = Math.sin(time * 13) * 0.18 + Math.cos(time * 19) * 0.12;
-      animated.campfireLight.intensity = 2.1 + flicker * 1.4;
-      animated.forgeGlow.intensity = 1.9 + flicker * 1.1;
+      const flicker = Math.sin(time * 13) * 0.18 + Math.cos(time * 21) * 0.12;
+      animated.forgeLight.intensity = 2.8 + flicker * 1.2;
+      for (const tl of animated.torchLights) {
+        tl.intensity = 1.65 + flicker * 0.65;
+      }
 
-      animated.flames[0].scale.set(1 + flicker * 0.12, 1 + flicker * 0.22, 1 + flicker * 0.12);
-      animated.flames[1].scale.set(1 - flicker * 0.1, 1 + flicker * 0.26, 1 - flicker * 0.1);
+      animated.flames.forEach((fl, i) => {
+        const f2 = Math.sin(time * 15 + i * 2.1) * 0.14;
+        fl.scale.set(1 + f2, 1 + Math.abs(f2) * 1.6, 1 - f2);
+      });
 
-      // Levitate & spin Runecrafting crystal and orbiting shards
-      animated.altarCrystal.rotation.y = time * 0.9;
-      animated.altarCrystal.position.y = 2.75 + Math.sin(time * 2.2) * 0.16;
-      animated.altarRing.rotation.y = -time * 1.15;
-      animated.altarLight.intensity = 1.8 + Math.sin(time * 3.0) * 0.45;
+      for (const b of animated.banners) {
+        b.mesh.rotation.x = Math.sin(time * 2.4 + b.phase) * 0.08;
+      }
 
-      // Subtle pond shimmer
-      animated.water.position.y = -0.18 + Math.sin(time * 1.7) * 0.025;
+      // Fountain splashing arcs
+      for (const fd of animated.fountainDrops) {
+        const cyc = (time * 1.1 + fd.phase) % 1;
+        const r = 0.18 + cyc * 1.05;
+        const y = 2.45 + cyc * 0.55 - cyc * cyc * 2.35;
+        fd.mesh.position.set(Math.cos(fd.angle + time * 0.25) * r, Math.max(0.58, y), Math.sin(fd.angle + time * 0.25) * r);
+      }
 
-      // Combat dummy hit wobble decay
+      for (const sp of animated.smokePuffs) {
+        const cycle = (time * 0.38 + sp.offset) % 1;
+        sp.mesh.position.y = 4.9 + cycle * 2.9;
+        sp.mesh.position.x = -1.35 + Math.sin(time * 1.2 + sp.offset * 6) * 0.25 + cycle * 0.55;
+        sp.mesh.scale.setScalar(0.65 + cycle * 1.5);
+        sp.mesh.material.opacity = (1 - cycle) * 0.4;
+      }
+
+      animated.altarCrystal.rotation.y = time * 1.0;
+      animated.altarCrystal.position.y = 3.25 + Math.sin(time * 2.4) * 0.18;
+      animated.altarRing.rotation.y = -time * 1.25;
+      animated.altarBeam.material.opacity = 0.15 + Math.sin(time * 2.8) * 0.06;
+      animated.altarLight.intensity = 2.8 + Math.sin(time * 3.1) * 0.55;
+
+      for (const wm of animated.waterMats) wm.uniforms.uTime.value = time;
+      animated.bobber.position.y = -0.16 + Math.sin(time * 3.2) * 0.04;
+
       if (animated.dummyWobble > 0.001) {
         animated.dummyWobble = Math.max(0, animated.dummyWobble - dt * 2.4);
-        animated.dummyGroup.rotation.z = Math.sin(time * 28) * 0.28 * animated.dummyWobble;
-        animated.dummyGroup.rotation.x = Math.cos(time * 22) * 0.16 * animated.dummyWobble;
+        animated.dummyGroup.rotation.z = Math.sin(time * 28) * 0.3 * animated.dummyWobble;
+        animated.dummyGroup.rotation.x = Math.cos(time * 22) * 0.18 * animated.dummyWobble;
       } else {
         animated.dummyGroup.rotation.set(0, 0, 0);
       }
 
-      // Gentle wind sway on trees
-      for (const t of animated.trees) {
-        t.group.rotation.z = Math.sin(time * 0.9 + t.phase) * 0.022;
+      for (const t of animated.trees) t.group.rotation.z = Math.sin(time * 0.9 + t.phase) * 0.022;
+      for (const ff of animated.fireflies) {
+        ff.mesh.position.x = ff.base.x + Math.sin(time * ff.speed + ff.phase) * 0.7;
+        ff.mesh.position.y = ff.base.y + Math.cos(time * ff.speed * 1.4 + ff.phase) * 0.35;
+        ff.mesh.position.z = ff.base.z + Math.cos(time * ff.speed + ff.phase) * 0.7;
+        ff.mesh.scale.setScalar(0.65 + Math.sin(time * 5 + ff.phase) * 0.35);
+      }
+      for (const c of animated.clouds) {
+        c.group.position.x += dt * c.speed;
+        if (c.group.position.x > 26) c.group.position.x = -26;
       }
     },
   };
