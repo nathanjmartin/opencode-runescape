@@ -60,8 +60,23 @@ Then run whichever setup matches your workflow:
 
 ## Launch Varrock Square
 
+### Option A: Terminal Mode (`npm run tui`) — No Browser Required!
+Run the native 24-bit Truecolor pixel-art RuneScape visualizer directly inside your terminal, `tmux` split pane, or SSH session:
 ```bash
-# Builds if needed, starts the 127.0.0.1:4196 bridge, and opens Varrock Square
+npm run tui -- --project /path/to/your/work-project
+
+# Or focused on Antigravity:
+npm run tui -- --agy
+
+# Try live demo mode immediately:
+npm run tui -- --demo
+```
+- Uses the **exact same** OpenCode plugins, Antigravity hooks, `127.0.0.1:4196` bridge (auto-starts it if not running, or attaches live if the 3D web view is already open!), and local XP persistence (`~/.local/share/gielinorcode/stats.json`).
+- Terminal hotkeys: `C` switch between all 5 OSRS city layouts · `W` Weather (Clear/Snow/Rain) · `S` Roster/Skills · `1`–`4`/`Tab` select hero · `D` Demo · `B` Boss · `X` Context stack · `I` toggle sidebar · `Q` Quit.
+
+### Option B: 3D Browser Mode (`npm run work`)
+```bash
+# Builds if needed, starts the 127.0.0.1:4196 bridge, and opens 3D Varrock Square
 npm run work -- --project /path/to/your/work-project
 
 # Or launch focused on Antigravity (even without any OpenCode config)
@@ -73,7 +88,7 @@ For a borderless RuneLite-style companion window you can `Alt+Tab` / `Cmd+Tab` i
 google-chrome --app=http://127.0.0.1:4196
 ```
 
-### Controls & Features
+### Controls & Features (3D Mode)
 - **`C` / Teleport Realm**: Switch live between **5 iconic OSRS cities** — **Varrock Square**, **Lumbridge Castle**, **Kourend Castle** (with 5 House banners & Arceuus purple soulfire), **Prifddinas** (Elven crystal spires & cyan flame), and **Morytania** (Darkmeyer gothic keep, gravestones & Ectofuntus green fire).
 - **`1`–`4` / Click agent card / `Tab`**: Lock third-person **Follow-Cam** onto a hero.
 - **`A` / Auto-Follow**: Glide automatically to whichever agent just became active.

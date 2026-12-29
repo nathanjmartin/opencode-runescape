@@ -9,6 +9,7 @@
     "bridge": "node server/bridge.mjs",
     "start": "npm run build && node server/bridge.mjs",
     "work": "node scripts/work.mjs",
+    "tui": "node scripts/tui.mjs",
     "setup": "node scripts/install.mjs",
     "setup:agy": "node scripts/install.mjs --agy",
     "setup:all": "node scripts/install.mjs --all",
