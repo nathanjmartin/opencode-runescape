@@ -23,6 +23,7 @@ const togglePanelBtn = document.getElementById('toggle-panel-btn');
 const followBtn = document.getElementById('follow-btn');
 const autoFollowBtn = document.getElementById('autofollow-btn');
 const atmoBtn = document.getElementById('atmo-btn');
+const snowBtn = document.getElementById('snow-btn');
 const autoSimToggle = document.getElementById('auto-sim-toggle');
 const contextMenu = document.getElementById('context-menu');
 const compassBtn = document.getElementById('compass-btn');
@@ -533,9 +534,17 @@ autoFollowBtn.addEventListener('click', () => {
   );
 });
 
+let snowOn = false;
+function toggleSnow() {
+  snowOn = !snowOn;
+  biome.setSnow(snowOn);
+  snowBtn.textContent = snowOn ? 'Snow: On' : 'Snow: Off';
+  snowBtn.classList.toggle('active', snowOn);
+}
+snowBtn.addEventListener('click', toggleSnow);
 atmoBtn.addEventListener('click', () => applyAtmosphere(atmoIndex + 1));
 
-// Keyboard shortcuts for quick Alt-Tab monitoring: 1-4 follow agent, Tab cycle, F toggle follow, A auto-follow, Space lighting, Esc overview
+// Keyboard shortcuts for quick Alt-Tab monitoring: 1-4 follow agent, Tab cycle, F toggle follow, A auto-follow, W snow, Space lighting, Esc overview
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const ids = Array.from(characters.keys());
@@ -551,6 +560,8 @@ window.addEventListener('keydown', (e) => {
     followBtn.click();
   } else if (e.key.toLowerCase() === 'a') {
     autoFollowBtn.click();
+  } else if (e.key.toLowerCase() === 'w') {
+    toggleSnow();
   } else if (e.key === 'Escape') {
     resetOverview();
   } else if (e.key === ' ') {

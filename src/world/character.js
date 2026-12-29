@@ -365,6 +365,9 @@ export class AgentCharacter {
       this.lookTarget.set(st.x, 0, st.z);
     }
 
+    this.bodyPivot.visible = true;
+    this.isSleepingInside = false;
+
     for (const mesh of Object.values(this.tools)) mesh.visible = false;
     if (activity.anim === 'smith') this.tools.hammer.visible = true;
     else if (activity.anim === 'mine') this.tools.pickaxe.visible = true;
@@ -384,6 +387,9 @@ export class AgentCharacter {
   }
 
   getOverheadAnchor() {
+    if (this.isSleepingInside) {
+      return new THREE.Vector3(this.pos.x + (this.pos.x < 0 ? -1.4 : 1.4), 5.3, this.pos.z);
+    }
     return new THREE.Vector3(this.pos.x, this.pos.y + 2.65, this.pos.z);
   }
 
@@ -394,6 +400,8 @@ export class AgentCharacter {
     const moving = dist > 0.14;
 
     if (moving) {
+      this.bodyPivot.visible = true;
+      this.isSleepingInside = false;
       const speed = 3.6;
       const step = Math.min(dist, speed * dt);
       this.pos.x += (dx / dist) * step;
@@ -413,6 +421,14 @@ export class AgentCharacter {
       this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.08;
       this.cape.rotation.x = 0.25 + Math.abs(swing) * 0.24;
       this.lastPulseBeat = -1;
+      return;
+    }
+
+    if (this.state.anim === 'sleep') {
+      this.bodyPivot.visible = false;
+      this.isSleepingInside = true;
+      this.state.chat = 'Zzz...';
+      this.state.chatUntil = performance.now() + 1000;
       return;
     }
 

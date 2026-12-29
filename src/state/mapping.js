@@ -82,12 +82,28 @@ export const STATIONS = {
     x: -9.8,
     z: -7.8,
     standOffsets: [
-      { x: 1.4, z: 1.1 },   // Yew tree near Varrock Palace
-      { x: 19.6, z: 0.9 },  // Magic tree (x:+9.8, z:-6.9)
-      { x: 1.5, z: 15.8 },  // Willow by the Canal (x:-8.3, z:+8.0)
-      { x: 19.8, z: 16.2 }, // Maple tree SE (x:+10.0, z:+8.4)
+      { x: 1.4, z: 1.1 },
+      { x: 19.6, z: 0.9 },
+      { x: 1.5, z: 15.8 },
+      { x: 19.8, z: 16.2 },
     ],
     examine: 'Oak, Willow, Maple, Yew, Magic, and Redwood trees — peak AFK Woodcutting.',
+  },
+  home: {
+    id: 'home',
+    name: 'Varrock Hero Cottages',
+    skill: 'Construction',
+    color: '#f59e0b',
+    x: 0,
+    z: 0,
+    // Exact front-door entry points for each hero's individual cottage (slots 0..3)
+    standOffsets: [
+      { x: -10.8, z: -2.5 }, // Cottage 1 (Developer - West North, orange sign)
+      { x: 10.8, z: -2.5 },  // Cottage 2 (Tester - East North, green sign)
+      { x: 10.8, z: 4.5 },   // Cottage 3 (Reviewer - East South, cyan sign)
+      { x: -10.8, z: 9.2 },  // Cottage 4 (Threat Modeler - SW Cottage, purple sign)
+    ],
+    examine: 'Cozy Varrock cottages where idle agents head home to sleep between prompts.',
   },
   campfire: {
     id: 'campfire',
@@ -123,7 +139,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
 
   if (status === 'idle') {
     const roll = Math.random();
-    if (roll < 0.45) {
+    if (roll < 0.36) {
       return {
         station: 'woodcut',
         anim: 'chop',
@@ -133,7 +149,7 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
         chat: 'AFK Woodcutting...',
       };
     }
-    if (roll < 0.85) {
+    if (roll < 0.68) {
       return {
         station: 'pond',
         anim: 'fish',
@@ -144,12 +160,12 @@ export function mapToolToActivity(toolName = '', status = 'busy') {
       };
     }
     return {
-      station: 'campfire',
-      anim: 'idle',
-      skill: 'Agility',
+      station: 'home',
+      anim: 'sleep',
+      skill: 'Construction',
       xp: 0,
-      label: 'Idle at Fountain',
-      chat: '',
+      label: 'Sleeping at Home',
+      chat: 'Heading home to nap...',
     };
   }
 

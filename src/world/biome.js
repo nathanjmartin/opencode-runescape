@@ -266,68 +266,119 @@ export function buildBiome(scene) {
     biomeGroup.add(lamp);
   }
 
-  // --- 2. Varrock Palace Gatehouse & Limestone Walls (North Backdrop) ---
+  // --- 2. Grand Varrock Palace Gatehouse, Central Keep, Buttresses & Spire Pennants ---
   const palace = new THREE.Group();
   palace.position.set(0, 0, -12.6);
 
-  // Central Palace Archway & Iron Portcullis
-  const archTop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 1.7), stoneMat);
+  // Central Palace Keep rising behind the archway
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(6.8, 7.6, 3.2), stoneMat);
+  keep.position.set(0, 3.8, -1.6);
+  keep.castShadow = true;
+  keep.receiveShadow = true;
+  palace.add(keep);
+  const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 3.2, 4), roofMat);
+  keepRoof.position.set(0, 9.1, -1.6);
+  keepRoof.rotation.y = Math.PI / 4;
+  keepRoof.castShadow = true;
+  palace.add(keepRoof);
+  const keepFlag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.06), flatMat(0xdc2626));
+  keepFlag.position.set(0.55, 10.6, -1.6);
+  palace.add(keepFlag);
+  animated.banners.push({ mesh: keepFlag, phase: 2.2 });
+
+  // Tall glowing stained-glass palace window on the central keep
+  const keepWin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 2.4, 0.16),
+    flatMat(0xffe082, { emissive: 0xffb300, emissiveIntensity: 0.95 })
+  );
+  keepWin.position.set(0, 5.4, 0.04);
+  palace.add(keepWin);
+
+  // Central Archway, Cornice Molding & Iron Portcullis
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 1.8), stoneMat);
   archTop.position.set(0, 4.4, 0);
   archTop.castShadow = true;
   palace.add(archTop);
+  const archCornice = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.32, 2.15), darkStoneMat);
+  archCornice.position.set(0, 5.55, 0);
+  palace.add(archCornice);
+  for (let cm = -2; cm <= 2; cm++) {
+    const merl = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.68, 1.9), darkStoneMat);
+    merl.position.set(cm * 1.15, 6.02, 0);
+    palace.add(merl);
+  }
 
-  // Portcullis iron bars
   for (let b = -3; b <= 3; b++) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 5), flatMat(0x272a30, { metalness: 0.8 }));
-    bar.position.set(b * 0.42, 2.1, 0);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.4, 5), flatMat(0x272a30, { metalness: 0.85 }));
+    bar.position.set(b * 0.42, 1.9, 0);
     palace.add(bar);
   }
-  // Golden Varrock crest above arch
-  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), flatMat(0xeab308, { metalness: 0.75, roughness: 0.25 }));
-  crest.position.set(0, 4.4, 0.92);
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), flatMat(0xeab308, { metalness: 0.8, roughness: 0.22 }));
+  crest.position.set(0, 4.4, 0.96);
   palace.add(crest);
 
   for (const side of [-1, 1]) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.8, 1.5), stoneMat);
-    wall.position.set(side * 8.2, 1.9, 0);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(10.0, 4.0, 1.65), stoneMat);
+    wall.position.set(side * 8.4, 2.0, 0);
     wall.castShadow = true;
     wall.receiveShadow = true;
     palace.add(wall);
 
-    // Merlons along the Varrock city walls
+    // Stepped stone cornice belt + stone buttresses + arrow slits
+    const wallBelt = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.28, 1.92), darkStoneMat);
+    wallBelt.position.set(side * 8.4, 3.95, 0);
+    palace.add(wallBelt);
+    for (const bx of [5.8, 9.6, 12.6]) {
+      const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.62, 3.8, 0.55), darkStoneMat);
+      buttress.position.set(side * bx, 1.9, 0.92);
+      buttress.castShadow = true;
+      palace.add(buttress);
+    }
+    for (const sx of [7.6, 11.1]) {
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 0.12), flatMat(0x111318));
+      slit.position.set(side * sx, 2.55, 0.84);
+      palace.add(slit);
+    }
+
     for (let m = 0; m < 6; m++) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.75, 1.62), darkStoneMat);
-      merlon.position.set(side * (4.2 + m * 1.65), 4.15, 0);
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.78, 1.85), darkStoneMat);
+      merlon.position.set(side * (4.3 + m * 1.65), 4.42, 0);
       merlon.castShadow = true;
       palace.add(merlon);
     }
 
-    // Twin Varrock Palace Round Towers with red-terracotta roofs
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 6.4, 10), stoneMat);
-    tower.position.set(side * 3.55, 3.2, 0.3);
+    // Twin Varrock Palace Round Towers with stone collar rings & pennants
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.02, 6.7, 12), stoneMat);
+    tower.position.set(side * 3.55, 3.35, 0.3);
     tower.castShadow = true;
     tower.receiveShadow = true;
     palace.add(tower);
 
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 10), roofMat);
-    spire.position.set(side * 3.55, 7.75, 0.3);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 1.92, 0.45, 12), darkStoneMat);
+    collar.position.set(side * 3.55, 6.55, 0.3);
+    palace.add(collar);
+
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.28, 3.0, 12), roofMat);
+    spire.position.set(side * 3.55, 8.2, 0.3);
     spire.castShadow = true;
     palace.add(spire);
 
-    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), flatMat(0xeab308, { metalness: 0.8 }));
-    finial.position.set(side * 3.55, 9.4, 0.3);
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 5), flatMat(0xeab308, { metalness: 0.8 }));
+    finial.position.set(side * 3.55, 9.95, 0.3);
     palace.add(finial);
+    const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.05), flatMat(0x1d4ed8));
+    pennant.position.set(side * 3.55 + 0.42, 10.25, 0.3);
+    palace.add(pennant);
+    animated.banners.push({ mesh: pennant, phase: side * 1.5 });
 
-    // Royal Varrock Blue & Gold Banners
     const banner = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.06), flatMat(0x1d4ed8, { roughness: 0.7 }));
-    banner.position.set(side * 3.55, 3.7, 2.02);
+    banner.position.set(side * 3.55, 3.7, 2.06);
     palace.add(banner);
     const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.08), flatMat(0xfacc15, { metalness: 0.5 }));
-    goldStripe.position.set(side * 3.55, 3.7, 2.03);
+    goldStripe.position.set(side * 3.55, 3.7, 2.07);
     palace.add(goldStripe);
     animated.banners.push({ mesh: banner, phase: side });
 
-    // Glowing Palace Gatehouse Torches
     const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.7, 5), flatMat(0x2c241b));
     bracket.rotation.x = 0.45;
     bracket.position.set(side * 2.15, 2.8, 1.35);
@@ -339,6 +390,10 @@ export function buildBiome(scene) {
     tFlame.position.set(side * 2.15, 3.15, 1.55);
     palace.add(tFlame);
     animated.flames.push(tFlame);
+    const tHalo = createGlowSprite(0xff9830, 2.3, 0.75);
+    tHalo.position.set(side * 2.15, 3.2, 1.65);
+    palace.add(tHalo);
+    animated.glowSprites.push(tHalo);
 
     const tLight = new THREE.PointLight(0xff8c2b, 1.9, 9);
     tLight.position.set(side * 2.15, 3.2, 1.85);
@@ -721,52 +776,68 @@ export function buildBiome(scene) {
   }
   biomeGroup.add(stall);
 
-  // Flanking Varrock Tudor townhomes & Bank facade with warm glowing windows
+  // 4 Individual Hero Cottages around Varrock Square (Developer, Tester, Reviewer, Threat Modeler)
   const glowingWindows = [];
+  const snowCaps = [];
   const plasterMat = flatMat(0xffffff, { map: tex.plaster, flatShading: false, roughness: 0.88 });
-  const buildTudorHouse = (hx, hz, ry, labelColor) => {
+  const buildHeroCottage = (hx, hz, ry, signColor, ownerLabel) => {
     const h = new THREE.Group();
     h.position.set(hx, 0, hz);
     h.rotation.y = ry;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, 3.6), stoneMat);
-    base.position.y = 1.15;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 3.4), stoneMat);
+    base.position.y = 1.1;
     base.castShadow = true;
     base.receiveShadow = true;
     h.add(base);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(4.75, 2.15, 3.9), plasterMat);
-    upper.position.y = 3.35;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(4.55, 2.1, 3.7), plasterMat);
+    upper.position.y = 3.25;
     upper.castShadow = true;
     upper.receiveShadow = true;
     h.add(upper);
-    const rL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.22, 2.75), roofMat);
-    rL.position.set(0, 5.05, -1.05);
+    const rL = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.65), roofMat);
+    rL.position.set(0, 4.92, -1.0);
     rL.rotation.x = -0.58;
     rL.castShadow = true;
     h.add(rL);
-    const rR = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.22, 2.75), roofMat);
-    rR.position.set(0, 5.05, 1.05);
+    const rR = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.65), roofMat);
+    rR.position.set(0, 4.92, 1.0);
     rR.rotation.x = 0.58;
     rR.castShadow = true;
     h.add(rR);
-    // Warm leaded-glass windows
-    const winMat = flatMat(0xffd27d, { emissive: 0xffa726, emissiveIntensity: 0.85, roughness: 0.2 });
+    // Optional snow blankets on roof (visible when Snow mode is active!)
+    const snowMat = flatMat(0xf1f5f9, { roughness: 0.95 });
+    const sL = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.14, 2.68), snowMat);
+    sL.position.set(0, 5.04, -1.0);
+    sL.rotation.x = -0.58;
+    sL.visible = false;
+    h.add(sL);
+    const sR = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.14, 2.68), snowMat);
+    sR.position.set(0, 5.04, 1.0);
+    sR.rotation.x = 0.58;
+    sR.visible = false;
+    h.add(sR);
+    snowCaps.push(sL, sR);
+
+    const winMat = flatMat(0xffd27d, { emissive: 0xffa726, emissiveIntensity: 0.9, roughness: 0.2 });
     glowingWindows.push(winMat);
-    for (const wx of [-1.1, 1.1]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.92, 0.14), winMat);
-      win.position.set(wx, 3.35, 1.96);
+    for (const wx of [-1.05, 1.05]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.14), winMat);
+      win.position.set(wx, 3.25, 1.88);
       h.add(win);
     }
-    // Wooden door + gilded bank/shop sign
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.85, 0.16), timberMat);
-    door.position.set(0, 0.92, 1.8);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.8, 0.16), timberMat);
+    door.position.set(0, 0.9, 1.72);
     h.add(door);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.34, 0.12), flatMat(labelColor, { metalness: 0.65, roughness: 0.3 }));
-    sign.position.set(0, 2.15, 1.9);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.34, 0.14), flatMat(signColor, { metalness: 0.55, roughness: 0.3 }));
+    sign.position.set(0, 2.08, 1.82);
     h.add(sign);
+    tagInteractive(h, { type: 'station', id: 'home', name: `${ownerLabel}'s Cottage` });
     biomeGroup.add(h);
   };
-  buildTudorHouse(-12.6, -2.5, Math.PI / 2, 0xeab308); // Varrock West Bank facade
-  buildTudorHouse(12.6, -2.5, -Math.PI / 2, 0x38bdf8); // Varrock East Guildhouse
+  buildHeroCottage(-12.6, -2.5, Math.PI / 2, 0xe67e22, 'Developer');
+  buildHeroCottage(12.6, -2.5, -Math.PI / 2, 0x22c55e, 'Tester');
+  buildHeroCottage(12.6, 4.5, -Math.PI / 2, 0x38bdf8, 'Reviewer');
+  buildHeroCottage(-12.6, 9.2, Math.PI / 2, 0xa855f7, 'Threat Modeler');
 
   // Stone rose planters around Varrock Square corners
   for (const [px, pz] of [[-4.0, -0.7], [4.0, -0.7], [-4.0, 3.8], [4.0, 3.8]]) {
@@ -933,12 +1004,36 @@ export function buildBiome(scene) {
     animated.clouds.push({ group: cloud, speed: 0.35 + (c % 3) * 0.14 });
   }
 
+  // 3D Falling Snow Particle System (toggled with Snow button / W key)
+  const SNOW_COUNT = 420;
+  const snowPositions = new Float32Array(SNOW_COUNT * 3);
+  for (let i = 0; i < SNOW_COUNT; i++) {
+    snowPositions[i * 3] = (Math.random() - 0.5) * 34;
+    snowPositions[i * 3 + 1] = Math.random() * 16;
+    snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 32;
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+  const snowPoints = new THREE.Points(
+    snowGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.9 })
+  );
+  snowPoints.visible = false;
+  biomeGroup.add(snowPoints);
+
   scene.add(biomeGroup);
 
   let lightBoost = 1.0;
+  let snowEnabled = false;
 
   return {
     group: biomeGroup,
+    setSnow(enabled) {
+      snowEnabled = enabled;
+      snowPoints.visible = enabled;
+      for (const sc of snowCaps) sc.visible = enabled;
+      terrain.material.color.setHex(enabled ? 0xdbeafe : 0xffffff);
+    },
     setAtmosphere(mode) {
       lightBoost = mode === 'dusk' ? 1.85 : mode === 'golden' ? 1.25 : 0.75;
       const winGlow = mode === 'dusk' ? 1.7 : mode === 'golden' ? 0.9 : 0.25;
@@ -1035,6 +1130,18 @@ export function buildBiome(scene) {
       for (const c of animated.clouds) {
         c.group.position.x += dt * c.speed;
         if (c.group.position.x > 26) c.group.position.x = -26;
+      }
+      if (snowEnabled) {
+        const arr = snowGeo.attributes.position.array;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          arr[i * 3] += Math.sin(time * 0.9 + i) * dt * 0.45;
+          arr[i * 3 + 1] -= dt * (1.8 + (i % 5) * 0.25);
+          if (arr[i * 3 + 1] < 0.05) {
+            arr[i * 3 + 1] = 15.5;
+            arr[i * 3] = (Math.random() - 0.5) * 34;
+          }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
       }
     },
   };
