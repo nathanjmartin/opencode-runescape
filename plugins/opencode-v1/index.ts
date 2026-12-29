@@ -86,9 +86,34 @@ export const GielinorCodePlugin = async ({ client }: { client?: any }) => {
     },
 
     event: async ({ event }: { event: any }) => {
-      const sid = event?.properties?.sessionID;
+      const sid = event?.properties?.sessionID || event?.properties?.info?.sessionID;
       const agentId =
         event?.properties?.agent || (sid ? sessionAgents.get(sid) : undefined) || currentAgent;
+
+      if (event?.type === 'session.compacted') {
+        send({ type: 'session.compacted', agentId, status: 'idle', contextPct: 12 });
+        return;
+      }
+
+      if (event?.type === 'message.updated' || event?.type === 'session.updated') {
+        const info = event?.properties?.info || event?.properties;
+        const tokens = info?.tokens || info?.usage;
+        if (tokens && typeof tokens === 'object') {
+          const total =
+            Number(tokens.input || 0) +
+            Number(tokens.cache?.read || 0) +
+            Number(tokens.cache?.write || 0) +
+            Number(tokens.output || 0);
+          const limit = Math.max(
+            8_192,
+            Number(info?.limit?.context || info?.contextLimit || process.env.GIELINOR_CONTEXT_LIMIT || 128_000)
+          );
+          if (total > 0) {
+            const contextPct = Math.min(100, Math.max(1, Math.round((total / limit) * 100)));
+            send({ type: 'context.update', agentId, contextPct });
+          }
+        }
+      }
 
       if (event?.type === 'session.idle') {
         send({ type: 'session.idle', agentId, status: 'idle', tool: '' });

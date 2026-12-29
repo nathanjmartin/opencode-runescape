@@ -96,13 +96,39 @@ export default Plugin.define({
       }
     });
 
-    // 5. Subscribe to server bus events for idle / status transitions
+    // 5. Subscribe to server bus events for idle / status / context usage / compaction
+    const defaultCtxLimit = Math.max(8_192, Number(process.env.GIELINOR_CONTEXT_LIMIT || 128_000));
+    const sessionSteps = new Map<string, number>();
+
     void (async () => {
       try {
         for await (const evt of ctx.event.subscribe({ signal: controller.signal })) {
           const e = evt as any;
-          const sid = e.sessionID || e.properties?.sessionID;
+          const sid = e.sessionID || e.properties?.sessionID || e.properties?.info?.sessionID;
           const agentId = e.agent || e.properties?.agent || (sid ? sessionAgents.get(sid) : undefined) || currentAgent;
+
+          if (e.type === 'session.compacted') {
+            if (sid) sessionSteps.set(sid, 2);
+            send({ type: 'session.compacted', agentId, status: 'idle', contextPct: 12 });
+            continue;
+          }
+
+          if (e.type === 'message.updated' || e.type === 'session.updated') {
+            const info = e.properties?.info || e.properties || e;
+            const tokens = info?.tokens || info?.usage;
+            if (tokens && typeof tokens === 'object') {
+              const total =
+                Number(tokens.input || 0) +
+                Number(tokens.cache?.read || 0) +
+                Number(tokens.cache?.write || 0) +
+                Number(tokens.output || 0);
+              const limit = Number(info?.limit?.context || info?.contextLimit || defaultCtxLimit);
+              if (total > 0 && limit > 0) {
+                const contextPct = Math.min(100, Math.max(1, Math.round((total / limit) * 100)));
+                send({ type: 'context.update', agentId, contextPct });
+              }
+            }
+          }
 
           if (e.type === 'session.idle') {
             send({ type: 'session.idle', agentId, status: 'idle', tool: '' });
@@ -111,6 +137,8 @@ export default Plugin.define({
             if (st === 'idle') {
               send({ type: 'session.idle', agentId, status: 'idle', tool: '' });
             } else if (st === 'busy') {
+              const n = (sessionSteps.get(sid || 'default') || 0) + 1;
+              sessionSteps.set(sid || 'default', n);
               send({ type: 'agent.activity', agentId, status: 'thinking', tool: '' });
             }
           }

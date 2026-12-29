@@ -252,12 +252,19 @@ function sanitizeEvent(raw) {
   if (typeof raw?.description === 'string' && raw.description.trim()) {
     evt.description = raw.description.replace(/[\r\n]+/g, ' ').slice(0, 100);
   }
+  if (raw?.contextPct !== undefined && raw?.contextPct !== null) {
+    const pct = Math.round(Number(raw.contextPct));
+    if (Number.isFinite(pct)) {
+      evt.contextPct = Math.max(0, Math.min(100, pct));
+    }
+  }
   return evt;
 }
 
 // In-memory state
 let roster = discoverConfiguredAgents();
 const agentStates = new Map();
+let contextPct = 0;
 const sseClients = new Set();
 
 function broadcast(payload) {
@@ -403,6 +410,7 @@ const server = http.createServer((req, res) => {
         projectDir: path.basename(PROJECT_DIR),
         agents: roster,
         states: Object.fromEntries(agentStates),
+        contextPct,
       })
     );
     return;
@@ -415,6 +423,9 @@ const server = http.createServer((req, res) => {
       Connection: 'keep-alive',
     });
     res.write(`data: ${JSON.stringify({ type: 'roster', agents: roster })}\n\n`);
+    if (contextPct > 0) {
+      res.write(`data: ${JSON.stringify({ type: 'context.update', contextPct, timestamp: Date.now() })}\n\n`);
+    }
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));
     return;
@@ -432,10 +443,13 @@ const server = http.createServer((req, res) => {
       try {
         const parsed = JSON.parse(body || '{}');
         const evt = sanitizeEvent(parsed);
+        if (typeof evt.contextPct === 'number') {
+          contextPct = evt.contextPct;
+        }
         if (evt.type === 'roster' && evt.agents.length > 0) {
           usedDefaultBuildFallback = false;
           roster = evt.agents;
-        } else if (evt.agentId) {
+        } else if (evt.type !== 'context.update' && evt.agentId) {
           if (!roster.some((a) => a.id === evt.agentId)) {
             const liveAgent = sanitizeAgent(
               {

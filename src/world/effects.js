@@ -124,7 +124,7 @@ export class EffectsManager {
     setTimeout(() => el.remove(), 1200);
   }
 
-  syncOverlays(characters, camera, viewportEl, bossInfo = null) {
+  syncOverlays(characters, camera, viewportEl, bossInfo = null, contextInfo = null) {
     const activeIds = new Set(characters.map((c) => c.agent.id));
     for (const [id, dom] of this.agentOverlays.entries()) {
       if (!activeIds.has(id)) {
@@ -203,6 +203,36 @@ export class EffectsManager {
       }
     } else if (bossDom) {
       bossDom.style.display = 'none';
+    }
+
+    // Optional Context Scroll Stack floating warning badge when context >= 60%
+    let ctxDom = document.getElementById('context-stack-overlay');
+    if (contextInfo && contextInfo.pct >= 60 && contextInfo.anchor) {
+      if (!ctxDom) {
+        ctxDom = document.createElement('div');
+        ctxDom.id = 'context-stack-overlay';
+        ctxDom.className = 'overhead-wrap';
+        ctxDom.innerHTML = `<div class="context-tag" id="context-tag-text"></div>`;
+        this.overlayLayer.appendChild(ctxDom);
+      }
+      const cpt = this.project(contextInfo.anchor, camera, viewportEl);
+      if (cpt.visible) {
+        ctxDom.style.display = 'flex';
+        ctxDom.style.left = `${cpt.x}px`;
+        ctxDom.style.top = `${cpt.y}px`;
+        const tag = document.getElementById('context-tag-text');
+        if (tag) {
+          const high = contextInfo.pct >= 80;
+          tag.textContent = high
+            ? `📜 Context ${contextInfo.pct}% — /compact!`
+            : `📜 Context ${contextInfo.pct}%`;
+          tag.classList.toggle('critical', high);
+        }
+      } else {
+        ctxDom.style.display = 'none';
+      }
+    } else if (ctxDom) {
+      ctxDom.style.display = 'none';
     }
   }
 

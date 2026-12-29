@@ -18,6 +18,7 @@ Watch your **OpenCode** and **Google Antigravity (`agy` CLI / App / IDE)** agent
 | `bash`, `run_command`, tests / sanitizers | Fighting the **Dark Wizard Bug Boss (lvl-72)** at the SE Combat Arena (hitsplats + golden OSRS loot beam on win!) |
 | `invoke_subagent` / subagent handoff | Summoning at Aubury's Circle + **Flying Varrock Messenger Owl** to the spawned subagent |
 | Permission prompt / `ask_question` | Waving by the **Varrock Square Bonfire** with `"Awaiting your approval!"` + tab-back chime & title flash |
+| High context window (`≥60%` / `≥80%`) | **Varrock Scribe's Desk** east of the bonfire piles up parchment scrolls & leather logbooks, overflows onto the cobblestones, sways, and flashes `"📜 Context 85% — /compact!"` (clears in a golden sparkle burst on `/compact`) |
 
 ---
 

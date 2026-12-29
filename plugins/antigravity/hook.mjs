@@ -11,10 +11,12 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const PORT = Number(process.env.GIELINOR_PORT || 4196);
 const BRIDGE_URL = `http://127.0.0.1:${PORT}/api/ingest`;
 const SUBAGENT_COLORS = ['#22c55e', '#f97316', '#a855f7', '#eab308', '#f43f5e'];
+const TRANSCRIPT_HIGH_BYTES = Math.max(50_000, Number(process.env.GIELINOR_AGY_CONTEXT_BYTES || 450_000));
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -32,6 +34,25 @@ function sanitizeTool(name) {
   return String(name || '')
     .slice(0, 32)
     .replace(/[^a-zA-Z0-9_.-]/g, '');
+}
+
+function estimateContextPct(event) {
+  // Uses ONLY file byte size via statSync (never reads or forwards transcript content or path)
+  if (typeof event?.transcriptPath === 'string' && event.transcriptPath) {
+    try {
+      const size = fs.statSync(event.transcriptPath).size;
+      if (Number.isFinite(size) && size >= 0) {
+        return Math.min(100, Math.max(2, Math.round((size / TRANSCRIPT_HIGH_BYTES) * 100)));
+      }
+    } catch {
+      // fall back to step count below
+    }
+  }
+  const steps = Number(event?.stepIdx ?? event?.initialNumSteps ?? event?.invocationNum ?? 0);
+  if (Number.isFinite(steps) && steps > 0) {
+    return Math.min(100, Math.max(4, Math.round(steps * 2.5)));
+  }
+  return undefined;
 }
 
 function deriveAgentIdentity(event) {
@@ -63,6 +84,10 @@ function buildTelemetryPayload(event) {
   const hookName = String(event?.hookEventName || '');
   const identity = deriveAgentIdentity(event);
   const tool = sanitizeTool(event?.toolCall?.name);
+  // Only track main-conversation context size on the scroll stack (not ephemeral subagent transcripts)
+  const isMain = identity.agentId === 'antigravity';
+  const contextPct = isMain ? estimateContextPct(event) : undefined;
+  const ctxField = typeof contextPct === 'number' ? { contextPct } : {};
 
   switch (hookName) {
     case 'SessionStart':
@@ -73,6 +98,7 @@ function buildTelemetryPayload(event) {
         status: 'idle',
         tool: '',
         ok: true,
+        ...(isMain ? { contextPct: contextPct ?? 4 } : {}),
       };
     case 'PreInvocation':
       return {
@@ -82,6 +108,7 @@ function buildTelemetryPayload(event) {
         status: 'thinking',
         tool: '',
         ok: true,
+        ...ctxField,
       };
     case 'PreToolUse':
       return {
@@ -91,6 +118,7 @@ function buildTelemetryPayload(event) {
         status: tool.toLowerCase() === 'ask_question' ? 'permission' : 'busy',
         tool,
         ok: true,
+        ...ctxField,
       };
     case 'PostToolUse':
       return {
@@ -100,6 +128,7 @@ function buildTelemetryPayload(event) {
         status: 'busy',
         tool,
         ok: !event?.error,
+        ...ctxField,
       };
     case 'Stop':
       if (event?.fullyIdle === false) return null;
@@ -110,6 +139,7 @@ function buildTelemetryPayload(event) {
         status: 'idle',
         tool: '',
         ok: !event?.error,
+        ...ctxField,
       };
     default:
       return null;

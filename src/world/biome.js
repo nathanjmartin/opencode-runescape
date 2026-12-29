@@ -1234,6 +1234,130 @@ export function buildBiome(scene) {
     terrain.material.roughness = isRain ? 0.42 : 0.92;
   }
 
+  // --- 14. Varrock Context Desk & Growing Paper/Scroll Stack (East of Bonfire) ---
+  const CTX_X = 3.55;
+  const CTX_Z = 1.55;
+  const contextDesk = new THREE.Group();
+  contextDesk.position.set(CTX_X, 0, CTX_Z);
+
+  // Sturdy oak scribe table
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.15), timberMat);
+  deskTop.position.y = 0.72;
+  deskTop.castShadow = true;
+  deskTop.receiveShadow = true;
+  contextDesk.add(deskTop);
+  for (const [lx, lz] of [[-0.62, -0.44], [0.62, -0.44], [-0.62, 0.44], [0.62, 0.44]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), darkWoodMat);
+    leg.position.set(lx, 0.36, lz);
+    leg.castShadow = true;
+    contextDesk.add(leg);
+  }
+  const deskBlotter = new THREE.Mesh(
+    new THREE.BoxGeometry(1.18, 0.02, 0.86),
+    flatMat(0x2d4a36, { roughness: 0.9 })
+  );
+  deskBlotter.position.y = 0.79;
+  contextDesk.add(deskBlotter);
+  // Inkwell & white quill feather on the corner
+  const inkwell = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.12, 8), darkStoneMat);
+  inkwell.position.set(0.55, 0.84, 0.34);
+  contextDesk.add(inkwell);
+  const quill = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.36, 5), flatMat(0xf8fafc, { roughness: 0.7 }));
+  quill.position.set(0.59, 1.02, 0.36);
+  quill.rotation.z = -0.35;
+  contextDesk.add(quill);
+
+  // Dynamic tower of parchment reams, logbooks, and wax-sealed scrolls
+  const stackTower = new THREE.Group();
+  stackTower.position.set(-0.08, 0.80, -0.02);
+  contextDesk.add(stackTower);
+
+  const paperLightMat = flatMat(0xf4e8c8, { roughness: 0.88 });
+  const paperWarmMat = flatMat(0xe8d5ab, { roughness: 0.9 });
+  const tomeRedMat = flatMat(0x7c2d12, { roughness: 0.78 });
+  const tomeBlueMat = flatMat(0x1e3a5f, { roughness: 0.78 });
+  const sealMat = flatMat(0xdc2626, { roughness: 0.5 });
+  const inkLineMat = flatMat(0x3f3222, { roughness: 0.95 });
+
+  const MAX_STACK_LAYERS = 26;
+  const stackLayers = [];
+  for (let i = 0; i < MAX_STACK_LAYERS; i++) {
+    const layer = new THREE.Group();
+    const y = i * 0.095;
+    // Slight organic lean & jitter so tall stacks look precariously piled up!
+    const ox = Math.sin(i * 1.7) * 0.045;
+    const oz = Math.cos(i * 2.1) * 0.04;
+    layer.position.set(ox, y, oz);
+    layer.rotation.y = Math.sin(i * 2.4) * 0.28;
+
+    if (i % 6 === 4) {
+      // Leather-bound context logbook tome
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.09, 0.56), i % 12 === 4 ? tomeRedMat : tomeBlueMat);
+      book.castShadow = true;
+      book.receiveShadow = true;
+      layer.add(book);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.072, 0.52), paperLightMat);
+      pages.position.x = 0.025;
+      layer.add(pages);
+    } else {
+      // Stack of parchment papers
+      const ream = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68 + (i % 3) * 0.04, 0.078, 0.52 + ((i + 1) % 3) * 0.03),
+        i % 2 === 0 ? paperLightMat : paperWarmMat
+      );
+      ream.castShadow = true;
+      ream.receiveShadow = true;
+      layer.add(ream);
+      // Ink lines on top sheet
+      const ink = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.008, 0.3), inkLineMat);
+      ink.position.y = 0.042;
+      layer.add(ink);
+      // Rolled parchment scroll with red wax seal on every 3rd paper ream
+      if (i % 3 === 1) {
+        const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.44, 7), paperLightMat);
+        scroll.rotation.z = Math.PI / 2;
+        scroll.rotation.y = 0.35;
+        scroll.position.set(0.06, 0.065, 0.14);
+        layer.add(scroll);
+        const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 6), sealMat);
+        seal.position.set(0.06, 0.088, 0.14);
+        layer.add(seal);
+      }
+    }
+    layer.visible = i < 2;
+    stackTower.add(layer);
+    stackLayers.push(layer);
+  }
+
+  // Overflow loose sheets & scrolls scattered around the desk when context >= 75%
+  const overflowPapers = [];
+  const overflowCoords = [
+    [-0.86, 0.02, 0.55, 0.4],
+    [0.82, 0.02, -0.42, -0.6],
+    [-0.78, 0.02, -0.58, 1.1],
+    [0.88, 0.02, 0.48, -0.25],
+    [0.12, 0.02, 0.78, 0.8],
+    [-0.25, 0.02, -0.76, -0.9],
+  ];
+  for (const [px, py, pz, ry] of overflowCoords) {
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.32), paperLightMat);
+    sheet.position.set(px, py, pz);
+    sheet.rotation.y = ry;
+    sheet.visible = false;
+    contextDesk.add(sheet);
+    overflowPapers.push(sheet);
+  }
+
+  // Warning glow beacon atop the stack when context is getting high
+  const contextGlowLight = new THREE.PointLight(0xef4444, 0, 5.5);
+  contextGlowLight.position.set(0, 2.2, 0);
+  contextDesk.add(contextGlowLight);
+
+  let contextPctVal = 12;
+  let visibleLayerCount = 3;
+  tagInteractive(contextDesk, { type: 'station', id: 'context', name: 'Context Scroll Stack' });
+  biomeGroup.add(contextDesk);
+
   return {
     group: biomeGroup,
     setWeather(mode) {
@@ -1241,6 +1365,26 @@ export function buildBiome(scene) {
     },
     setSnow(enabled) {
       applyWeather(enabled ? 'snow' : 'clear');
+    },
+    setContextPct(pct) {
+      contextPctVal = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      visibleLayerCount = Math.max(1, Math.min(MAX_STACK_LAYERS, Math.ceil((contextPctVal / 100) * MAX_STACK_LAYERS)));
+      for (let i = 0; i < MAX_STACK_LAYERS; i++) {
+        stackLayers[i].visible = i < visibleLayerCount;
+      }
+      const overflowCount = contextPctVal >= 72 ? Math.min(overflowPapers.length, Math.ceil(((contextPctVal - 68) / 32) * overflowPapers.length)) : 0;
+      for (let i = 0; i < overflowPapers.length; i++) {
+        overflowPapers[i].visible = i < overflowCount;
+      }
+      contextGlowLight.position.y = 0.95 + visibleLayerCount * 0.095;
+      if (contextPctVal >= 80) {
+        contextGlowLight.color.setHex(0xef4444);
+      } else if (contextPctVal >= 60) {
+        contextGlowLight.color.setHex(0xf59e0b);
+      }
+    },
+    getContextAnchor() {
+      return new THREE.Vector3(CTX_X, 1.15 + visibleLayerCount * 0.095, CTX_Z);
     },
     setBossState(active, failing = false, triggerLoot = false) {
       bossActive = active;
@@ -1296,6 +1440,20 @@ export function buildBiome(scene) {
       animated.forgeLight.intensity = (2.8 + flicker * 1.2) * lightBoost;
       if (animated.bonfireLight) {
         animated.bonfireLight.intensity = (4.2 + flicker * 1.8) * lightBoost;
+      }
+      // Context Scroll Stack: sways precariously & glows crimson/amber as context fills up!
+      if (contextPctVal >= 80) {
+        stackTower.rotation.z = Math.sin(time * 3.4) * 0.068 + Math.cos(time * 7.2) * 0.014;
+        stackTower.rotation.x = Math.cos(time * 2.8) * 0.042;
+        contextGlowLight.intensity = (1.6 + Math.sin(time * 6.5) * 0.9) * lightBoost;
+      } else if (contextPctVal >= 60) {
+        stackTower.rotation.z = Math.sin(time * 2.0) * 0.028;
+        stackTower.rotation.x = Math.cos(time * 1.7) * 0.016;
+        contextGlowLight.intensity = (0.75 + Math.sin(time * 3.2) * 0.25) * lightBoost;
+      } else {
+        stackTower.rotation.z *= 0.9;
+        stackTower.rotation.x *= 0.9;
+        contextGlowLight.intensity = 0;
       }
       for (const tl of animated.torchLights) {
         tl.intensity = (1.65 + flicker * 0.65) * lightBoost;

@@ -19,6 +19,8 @@ const connBadge = document.getElementById('conn-badge');
 const totalXpValue = document.getElementById('total-xp-value');
 const orbActive = document.getElementById('orb-active');
 const orbTotal = document.getElementById('orb-total');
+const orbContext = document.getElementById('orb-context');
+const orbCtxWrap = document.getElementById('orb-ctx-wrap');
 const chatLines = document.getElementById('chat-lines');
 const agentListEl = document.getElementById('agent-list');
 const skillsGridEl = document.getElementById('skills-grid');
@@ -156,6 +158,56 @@ const bossState = {
   lastHitAt: 0,
   anchor: new THREE.Vector3(STATIONS.combat.x, 3.1, STATIONS.combat.z),
 };
+
+// Context Window Scroll Stack state (0-100%)
+let contextPct = 12;
+let contextWarnedHigh = false;
+function updateContextUsage(pct, opts = {}) {
+  const prev = contextPct;
+  const next = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  contextPct = next;
+  biome.setContextPct(contextPct);
+
+  if (orbContext) orbContext.textContent = `${contextPct}%`;
+  if (orbCtxWrap) {
+    orbCtxWrap.classList.toggle('warn', contextPct >= 60 && contextPct < 80);
+    orbCtxWrap.classList.toggle('critical', contextPct >= 80);
+    orbCtxWrap.title =
+      contextPct >= 80
+        ? `Context ${contextPct}% — Overflowing! Run /compact soon.`
+        : `Context Scroll Stack (${contextPct}%) — click to compact in Demo Mode`;
+  }
+
+  const wasCompacted = Boolean(opts.compacted) || (prev >= 55 && next <= prev - 35);
+  if (wasCompacted) {
+    contextWarnedHigh = false;
+    effects.spawnBurst(biome.getContextAnchor(), 0xfacc15, 16, 3.2);
+    sfx.playHandoff();
+    if (!opts.silent) {
+      addChatLine(`<span class="chat-xp">Context compacted to ${contextPct}%! Scroll stack cleared.</span>`);
+    }
+    return;
+  }
+
+  if (contextPct >= 80 && !contextWarnedHigh) {
+    contextWarnedHigh = true;
+    effects.spawnBurst(biome.getContextAnchor(), 0xef4444, 10, 2.4);
+    sfx.playApprovalAlert();
+    if (!opts.silent) {
+      addChatLine(
+        `<span class="chat-warn">📜 Context stack is towering (${contextPct}%) — consider running /compact!</span>`
+      );
+    }
+  } else if (contextPct < 70) {
+    contextWarnedHigh = false;
+  }
+}
+biome.setContextPct(contextPct);
+if (orbCtxWrap) {
+  orbCtxWrap.addEventListener('click', () => {
+    if (!liveConnected) updateContextUsage(10, { compacted: true });
+  });
+}
 
 // Tab-title Approval Alert flasher
 const BASE_TITLE = document.title;
@@ -467,6 +519,18 @@ function setRoster(agents) {
 }
 
 function applyAgentEvent(evt) {
+  if (evt.type === 'context.update' && typeof evt.contextPct === 'number') {
+    updateContextUsage(evt.contextPct);
+    return;
+  }
+  if (evt.type === 'session.compacted') {
+    updateContextUsage(typeof evt.contextPct === 'number' ? evt.contextPct : 12, { compacted: true });
+    return;
+  }
+  if (typeof evt.contextPct === 'number') {
+    updateContextUsage(evt.contextPct);
+  }
+
   const agentId = evt.agentId || evt.agent || 'build';
   if (!characters.has(agentId)) {
     const newAgent = {
@@ -672,6 +736,29 @@ canvas.addEventListener('contextmenu', (e) => {
       html: `Send to Horvik's Anvil <span class="ctx-agent">${hit.name}</span>`,
       onClick: () => applyAgentEvent({ agentId: hit.id, status: 'busy', tool: 'edit' }),
     });
+  } else if (hit.id === 'context') {
+    items.push({
+      html: `Examine <span class="ctx-target">Context Scroll Stack (${contextPct}%)</span>`,
+      onClick: () => {
+        const msg =
+          contextPct >= 80
+            ? `Context Scroll Stack (${contextPct}%): Precariously towering and spilling across Varrock Square! Time to run /compact.`
+            : contextPct >= 60
+              ? `Context Scroll Stack (${contextPct}%): Piling up noticeably — consider compacting soon.`
+              : `Context Scroll Stack (${contextPct}%): Neat stack of parchment scrolls and logs. Plenty of context headroom.`;
+        addChatLine(`<span class="chat-examine">${msg}</span>`);
+      },
+    });
+    if (!liveConnected) {
+      items.push({
+        html: `Add Papers <span class="ctx-target">(+18% Context)</span>`,
+        onClick: () => updateContextUsage(Math.min(100, contextPct + 18)),
+      });
+      items.push({
+        html: `Compact Stack <span class="ctx-target">(/compact)</span>`,
+        onClick: () => updateContextUsage(10, { compacted: true }),
+      });
+    }
   } else {
     const st = STATIONS[hit.id];
     items.push({
@@ -897,7 +984,16 @@ window.addEventListener('keydown', (e) => {
 
 // --- Demo Simulator & UI Controls ---
 const simulator = new DemoSimulator((evt) => {
-  if (!liveConnected) applyAgentEvent(evt);
+  if (!liveConnected) {
+    applyAgentEvent(evt);
+    if (evt.status !== 'idle') {
+      if (contextPct >= 94) {
+        updateContextUsage(12, { compacted: true });
+      } else {
+        updateContextUsage(Math.min(100, contextPct + 5));
+      }
+    }
+  }
 });
 
 function loadPreset(presetKey) {
@@ -924,6 +1020,14 @@ document.querySelectorAll('[data-preset]').forEach((btn) => {
 document.querySelectorAll('[data-sim-action]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const action = btn.dataset.simAction;
+    if (action === 'context-up') {
+      updateContextUsage(Math.min(100, contextPct + 18));
+      return;
+    }
+    if (action === 'compact') {
+      updateContextUsage(10, { compacted: true });
+      return;
+    }
     const targetId = selectedAgentId || Array.from(characters.keys())[0] || 'build';
     if (action === 'idle') {
       applyAgentEvent({ type: 'session.idle', agentId: targetId, status: 'idle' });
@@ -958,14 +1062,17 @@ async function connectLiveBridge() {
     skills.syncFromBridge().then((changed) => {
       if (changed) renderSkillsTab();
     });
+    if (typeof snapshot.contextPct === 'number' && snapshot.contextPct > 0) {
+      updateContextUsage(snapshot.contextPct, { silent: true });
+    }
     if (Array.isArray(snapshot.agents) && snapshot.agents.length > 0) {
       liveConnected = true;
       simulator.setEnabled(false);
-      connBadge.textContent = 'Live OpenCode';
+      connBadge.textContent = 'Live Connected';
       connBadge.className = 'badge badge-live';
       setRoster(snapshot.agents);
       addChatLine(
-        `Connected to local OpenCode bridge (${snapshot.agents.length} configured ${
+        `Connected to local bridge (${snapshot.agents.length} configured ${
           snapshot.agents.length === 1 ? 'agent' : 'agents'
         }).`
       );
@@ -983,13 +1090,13 @@ async function connectLiveBridge() {
         if (data.type === 'roster' && Array.isArray(data.agents) && data.agents.length > 0) {
           liveConnected = true;
           simulator.setEnabled(false);
-          connBadge.textContent = 'Live OpenCode';
+          connBadge.textContent = 'Live Connected';
           connBadge.className = 'badge badge-live';
           setRoster(data.agents);
         } else if (data.type && data.type !== 'ping') {
           liveConnected = true;
           simulator.setEnabled(false);
-          connBadge.textContent = 'Live OpenCode';
+          connBadge.textContent = 'Live Connected';
           connBadge.className = 'badge badge-live';
           applyAgentEvent(data);
         }
@@ -1067,12 +1174,21 @@ function animate() {
   controls.update();
   biome.update(elapsed, dt);
   effects.update(dt);
-  effects.syncOverlays(Array.from(characters.values()), camera, viewport, {
-    active: bossState.active,
-    hpPct: bossState.hp,
-    failing: bossState.failing,
-    anchor: bossState.anchor,
-  });
+  effects.syncOverlays(
+    Array.from(characters.values()),
+    camera,
+    viewport,
+    {
+      active: bossState.active,
+      hpPct: bossState.hp,
+      failing: bossState.failing,
+      anchor: bossState.anchor,
+    },
+    {
+      pct: contextPct,
+      anchor: biome.getContextAnchor(),
+    }
+  );
   drawMinimap();
 
   renderer.render(scene, camera);
