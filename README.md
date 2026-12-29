@@ -48,13 +48,25 @@ npm run setup
 
 ---
 
-## Launch Varrock Square
+## Launch Varrock Square (Side Monitor or Alt-Tab Companion Window)
 
 ```bash
 node server/bridge.mjs --project /path/to/your/work-project
 ```
-Open `http://127.0.0.1:4196` on a side monitor, then run `opencode` in your project as usual.
+Open `http://127.0.0.1:4196` in your browser—or launch it as a clean borderless companion window you can `Alt+Tab` / `Cmd+Tab` right into after prompting `opencode`:
+```bash
+# Chrome / Edge / Brave standalone window (no browser tabs or URL bar)
+google-chrome --app=http://127.0.0.1:4196
+```
 
-- Press **`Tab`** in OpenCode to switch between primary agents (`developer`, `threat-modeler`, `build`, `plan`).
+### Camera, Follow-Cam & 117 HD Lighting Shortcuts
+- **Click any agent card (or press `1`–`4` / `Tab`)**: Lock **Follow-Cam** smoothly onto that hero while still letting you drag to orbit around them.
+- **`A` / Auto-Follow button**: Automatically glides the camera to whichever agent just became active in OpenCode.
+- **`Space` / Atmosphere button**: Cycle **Golden Hour**, **Midday Sun**, and **Varrock Dusk** (glowing Tudor windows, flickering torches, and lantern pools).
+- **`Esc` or Compass `N`**: Return to full Varrock Square overview.
+- **Right-click any agent or landmark**: Classic OSRS `Follow` / `Examine` context menu.
+
+Inside `opencode`:
+- Press **`Tab`** to switch between primary agents (`developer`, `threat-modeler`, `build`, `plan`).
 - Type **`@tester`** or **`@reviewer`** to invoke subagents directly (or let `developer` spawn them).
 - To test live SSE events without OpenCode running, run `npm run test:events` in a second terminal while the bridge is up.

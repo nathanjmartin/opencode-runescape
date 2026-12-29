@@ -20,52 +20,98 @@ const chatLines = document.getElementById('chat-lines');
 const agentListEl = document.getElementById('agent-list');
 const controlPanel = document.getElementById('control-panel');
 const togglePanelBtn = document.getElementById('toggle-panel-btn');
+const followBtn = document.getElementById('follow-btn');
+const autoFollowBtn = document.getElementById('autofollow-btn');
+const atmoBtn = document.getElementById('atmo-btn');
 const autoSimToggle = document.getElementById('auto-sim-toggle');
 const contextMenu = document.getElementById('context-menu');
 const compassBtn = document.getElementById('compass-btn');
 const minimapCanvas = document.getElementById('minimap-canvas');
 const minimapCtx = minimapCanvas.getContext('2d');
 
-// --- Three.js Renderer, Scene & Lighting ---
+// --- Three.js Renderer, Scene & RuneLite 117 HD Lighting ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(viewport.clientWidth, viewport.clientHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9ac5e3);
-scene.fog = new THREE.Fog(0x9ac5e3, 25, 56);
+scene.background = new THREE.Color(0x9ec4de);
+scene.fog = new THREE.Fog(0xd8b998, 28, 60);
 
-const camera = new THREE.PerspectiveCamera(42, viewport.clientWidth / viewport.clientHeight, 0.1, 140);
+const camera = new THREE.PerspectiveCamera(42, viewport.clientWidth / viewport.clientHeight, 0.1, 150);
 camera.position.set(1.2, 15.2, 20.6);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.target.set(0, 1.2, -1.4);
-controls.minDistance = 7;
+controls.minDistance = 5.5;
 controls.maxDistance = 32;
 controls.maxPolarAngle = Math.PI / 2.22;
-controls.minPolarAngle = 0.32;
+controls.minPolarAngle = 0.28;
 
-// Warm golden-hour RuneLite 117 HD sunlight
-const hemi = new THREE.HemisphereLight(0xcbe6ff, 0x3b4d2b, 1.05);
+// 117 HD Atmosphere Presets (Golden Hour / Midday / Varrock Dusk)
+const ATMOSPHERES = [
+  {
+    key: 'golden',
+    label: 'Golden Hour',
+    sky: 0x8bb5d9,
+    fog: 0xd9b894,
+    hemiSky: 0xffe4b8,
+    hemiGround: 0x3b4d2b,
+    hemiInt: 0.92,
+    sunCol: 0xffcc88,
+    sunInt: 2.15,
+    sunPos: [18, 17, 14],
+    exposure: 1.12,
+  },
+  {
+    key: 'noon',
+    label: 'Midday Sun',
+    sky: 0x9ac5e3,
+    fog: 0xa4cbe4,
+    hemiSky: 0xcbe6ff,
+    hemiGround: 0x3b502a,
+    hemiInt: 1.1,
+    sunCol: 0xfff5e0,
+    sunInt: 1.85,
+    sunPos: [12, 26, 12],
+    exposure: 1.06,
+  },
+  {
+    key: 'dusk',
+    label: 'Varrock Dusk',
+    sky: 0x1d2742,
+    fog: 0x26314f,
+    hemiSky: 0x5c75b0,
+    hemiGround: 0x1b2218,
+    hemiInt: 0.55,
+    sunCol: 0xff8a50,
+    sunInt: 0.72,
+    sunPos: [-16, 10, -14],
+    exposure: 1.18,
+  },
+];
+let atmoIndex = 0;
+
+const hemi = new THREE.HemisphereLight(0xffe4b8, 0x3b4d2b, 0.92);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(0xffeed0, 1.85);
-sun.position.set(15, 24, 14);
+const sun = new THREE.DirectionalLight(0xffcc88, 2.15);
+sun.position.set(18, 17, 14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 2;
-sun.shadow.camera.far = 64;
-sun.shadow.camera.left = -20;
-sun.shadow.camera.right = 20;
-sun.shadow.camera.top = 20;
-sun.shadow.camera.bottom = -20;
-sun.shadow.bias = -0.0008;
+sun.shadow.camera.far = 68;
+sun.shadow.camera.left = -22;
+sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 22;
+sun.shadow.camera.bottom = -22;
+sun.shadow.bias = -0.0007;
 scene.add(sun);
 
 // --- World, Effects & Roster State ---
@@ -73,8 +119,65 @@ const biome = buildBiome(scene);
 const effects = new EffectsManager(scene, overlayLayer, xpDropLayer);
 const characters = new Map();
 let selectedAgentId = null;
+let followAgentId = null;
+let autoFollowActive = false;
+let desiredFollowZoom = null;
 let totalXp = 0;
 let liveConnected = false;
+
+function applyAtmosphere(index) {
+  atmoIndex = index % ATMOSPHERES.length;
+  const a = ATMOSPHERES[atmoIndex];
+  scene.background.setHex(a.sky);
+  scene.fog.color.setHex(a.fog);
+  hemi.color.setHex(a.hemiSky);
+  hemi.groundColor.setHex(a.hemiGround);
+  hemi.intensity = a.hemiInt;
+  sun.color.setHex(a.sunCol);
+  sun.intensity = a.sunInt;
+  sun.position.set(...a.sunPos);
+  renderer.toneMappingExposure = a.exposure;
+  biome.setAtmosphere(a.key);
+  atmoBtn.textContent = a.label;
+}
+applyAtmosphere(0);
+
+function updateFollowButtons() {
+  if (followAgentId && characters.has(followAgentId)) {
+    const ch = characters.get(followAgentId);
+    followBtn.textContent = `Following: ${ch.agent.name}`;
+    followBtn.classList.add('active');
+  } else {
+    followAgentId = null;
+    followBtn.textContent = 'Follow: Off';
+    followBtn.classList.remove('active');
+  }
+  autoFollowBtn.classList.toggle('active', autoFollowActive);
+  autoFollowBtn.textContent = autoFollowActive ? 'Auto-Follow: On' : 'Auto-Follow';
+}
+
+function startFollowing(agentId, zoomClose = true) {
+  if (!agentId || !characters.has(agentId)) {
+    followAgentId = null;
+    desiredFollowZoom = null;
+    updateFollowButtons();
+    return;
+  }
+  selectedAgentId = agentId;
+  followAgentId = agentId;
+  if (zoomClose) desiredFollowZoom = 9.2;
+  updateSelectionVisuals();
+  renderAgentList();
+  updateFollowButtons();
+}
+
+function resetOverview() {
+  followAgentId = null;
+  desiredFollowZoom = null;
+  camera.position.set(1.2, 15.2, 20.6);
+  controls.target.set(0, 1.2, -1.4);
+  updateFollowButtons();
+}
 
 function addChatLine(html) {
   const now = new Date();
@@ -95,17 +198,17 @@ function handleActionPulse(character, anim) {
   if (!st) return;
 
   if (anim === 'smith') {
-    effects.spawnBurst(new THREE.Vector3(st.x + 0.35, 1.05, st.z + 0.15), 0xffb326, 8, 2.8);
+    effects.spawnBurst(new THREE.Vector3(st.x + 0.55, 1.15, st.z + 0.15), 0xffb326, 8, 2.8);
   } else if (anim === 'mine') {
     effects.spawnBurst(new THREE.Vector3(st.x, 0.95, st.z), 0x38bdf8, 6, 2.2);
   } else if (anim === 'cast') {
-    effects.spawnBurst(new THREE.Vector3(st.x, 2.35, st.z), 0xc084fc, 5, 1.7);
+    effects.spawnBurst(new THREE.Vector3(st.x, 2.55, st.z), 0xc084fc, 5, 1.7);
   } else if (anim === 'attack') {
     biome.triggerDummyHit();
     const ok = character.state.ok !== false;
     const hitVal = ok ? Math.floor(8 + Math.random() * 14) : 0;
     effects.spawnHitsplat(
-      new THREE.Vector3(st.x, 1.85, st.z),
+      new THREE.Vector3(st.x, 1.9, st.z),
       camera,
       viewport,
       ok ? hitVal : 'FAIL',
@@ -138,9 +241,13 @@ function setRoster(agents) {
   if (!selectedAgentId || !characters.has(selectedAgentId)) {
     selectedAgentId = agents[0]?.id || null;
   }
+  if (followAgentId && !characters.has(followAgentId)) {
+    followAgentId = null;
+  }
   updateSelectionVisuals();
   renderAgentList();
   updateOrbs();
+  updateFollowButtons();
 }
 
 function applyAgentEvent(evt) {
@@ -159,7 +266,6 @@ function applyAgentEvent(evt) {
   const status = evt.type === 'session.idle' ? 'idle' : evt.status || 'busy';
   const activity = mapToolToActivity(evt.tool, status);
 
-  // Award XP when a tool finishes or starts
   if (evt.type === 'tool.after' || (status !== 'idle' && activity.xp > 0)) {
     const gained = evt.xp || activity.xp;
     if (gained > 0) {
@@ -179,6 +285,11 @@ function applyAgentEvent(evt) {
   }
 
   ch.setActivity(activity, { status, tool: evt.tool, ok: evt.ok });
+
+  // Auto-Follow smoothly glides camera to whichever agent just became active!
+  if (autoFollowActive && status !== 'idle') {
+    startFollowing(agentId, followAgentId === null);
+  }
 
   if (status === 'permission') {
     addChatLine(
@@ -212,37 +323,39 @@ function updateOrbs() {
 
 function renderAgentList() {
   agentListEl.innerHTML = '';
+  let idx = 1;
   for (const ch of characters.values()) {
+    const isFollowed = ch.agent.id === followAgentId;
     const card = document.createElement('div');
     card.className = `agent-card ${ch.agent.id === selectedAgentId ? 'selected' : ''}`;
     card.innerHTML = `
       <span class="agent-swatch" style="background:${ch.agent.color || '#e67e22'}"></span>
       <div class="agent-meta">
         <div class="agent-name-row">
-          <span class="agent-name">${ch.agent.name}</span>
-          <span class="agent-lvl">lvl-${ch.agent.level}</span>
+          <span class="agent-name">${idx}. ${ch.agent.name}</span>
+          <span class="agent-lvl">${isFollowed ? 'CAM' : `lvl-${ch.agent.level}`}</span>
         </div>
         <div class="agent-status">${ch.state.label}</div>
       </div>
     `;
     card.addEventListener('click', () => {
-      selectedAgentId = ch.agent.id;
-      updateSelectionVisuals();
-      renderAgentList();
-      focusCameraOn(ch.pos);
+      if (isFollowed) {
+        followAgentId = null;
+        desiredFollowZoom = null;
+        updateFollowButtons();
+        renderAgentList();
+      } else {
+        startFollowing(ch.agent.id, true);
+      }
     });
     agentListEl.appendChild(card);
+    idx++;
   }
-}
-
-function focusCameraOn(targetPos) {
-  controls.target.set(targetPos.x, 0.9, targetPos.z);
 }
 
 // --- Raycasting for OSRS Hover Hint & Right-Click Context Menu ---
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-let hoveredTarget = null;
 
 function pickInteractable(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
@@ -260,14 +373,13 @@ function pickInteractable(clientX, clientY) {
 
 canvas.addEventListener('mousemove', (e) => {
   const hit = pickInteractable(e.clientX, e.clientY);
-  hoveredTarget = hit;
   if (!hit) {
     hoverHint.innerHTML = '';
     return;
   }
   if (hit.type === 'agent') {
     const ch = characters.get(hit.id);
-    hoverHint.innerHTML = `Examine <span class="target-agent">${hit.name}</span> (lvl-${ch?.agent.level || 1})`;
+    hoverHint.innerHTML = `Follow / Examine <span class="target-agent">${hit.name}</span> (lvl-${ch?.agent.level || 1})`;
   } else {
     hoverHint.innerHTML = `Examine <span class="target-station">${hit.name}</span>`;
   }
@@ -285,13 +397,8 @@ canvas.addEventListener('contextmenu', (e) => {
   if (hit.type === 'agent') {
     const ch = characters.get(hit.id);
     items.push({
-      html: `Focus <span class="ctx-agent">${hit.name}</span>`,
-      onClick: () => {
-        selectedAgentId = hit.id;
-        updateSelectionVisuals();
-        renderAgentList();
-        if (ch) focusCameraOn(ch.pos);
-      },
+      html: `Follow <span class="ctx-agent">${hit.name}</span>`,
+      onClick: () => startFollowing(hit.id, true),
     });
     items.push({
       html: `Examine <span class="ctx-agent">${hit.name}</span>`,
@@ -300,7 +407,7 @@ canvas.addEventListener('contextmenu', (e) => {
       },
     });
     items.push({
-      html: `Send to Anvil <span class="ctx-agent">${hit.name}</span>`,
+      html: `Send to Horvik's Anvil <span class="ctx-agent">${hit.name}</span>`,
       onClick: () => applyAgentEvent({ agentId: hit.id, status: 'busy', tool: 'edit' }),
     });
   } else {
@@ -368,51 +475,86 @@ function drawMinimap() {
   minimapCtx.fillStyle = '#335c24';
   minimapCtx.fillRect(0, 0, w, h);
 
-  // Dirt paths
-  minimapCtx.strokeStyle = '#927950';
-  minimapCtx.lineWidth = 8;
-  minimapCtx.beginPath();
-  minimapCtx.moveTo(cx, cy - 34);
-  minimapCtx.lineTo(cx, cy + 16);
-  minimapCtx.moveTo(cx - 28, cy + 7);
-  minimapCtx.lineTo(cx + 28, cy + 7);
-  minimapCtx.moveTo(cx - 28, cy - 15);
-  minimapCtx.lineTo(cx + 28, cy - 15);
-  minimapCtx.stroke();
+  // Varrock cobblestone square & avenues
+  minimapCtx.fillStyle = '#8b877d';
+  minimapCtx.fillRect(cx - 21, cy - 13, 42, 38);
+  minimapCtx.fillRect(cx - 8, cy - 54, 16, 102);
+  minimapCtx.fillRect(cx - 48, cy - 1, 96, 13);
 
-  // Pond water circle
+  // Canal pond
   minimapCtx.fillStyle = '#25709b';
   minimapCtx.beginPath();
   minimapCtx.arc(cx + STATIONS.pond.x * scale, cy + STATIONS.pond.z * scale, 11, 0, Math.PI * 2);
   minimapCtx.fill();
 
-  // Stations
   for (const st of Object.values(STATIONS)) {
     minimapCtx.fillStyle = st.color;
     minimapCtx.fillRect(cx + st.x * scale - 3, cy + st.z * scale - 3, 6, 6);
   }
 
-  // Agents as classic OSRS bright yellow/white dots
   for (const ch of characters.values()) {
     const px = cx + ch.pos.x * scale;
     const py = cy + ch.pos.z * scale;
-    minimapCtx.fillStyle = ch.agent.id === selectedAgentId ? '#ffffff' : '#ffff00';
+    minimapCtx.fillStyle = ch.agent.id === followAgentId ? '#00e5ff' : ch.agent.id === selectedAgentId ? '#ffffff' : '#ffff00';
     minimapCtx.beginPath();
-    minimapCtx.arc(px, py, 3.6, 0, Math.PI * 2);
+    minimapCtx.arc(px, py, 3.8, 0, Math.PI * 2);
     minimapCtx.fill();
     minimapCtx.strokeStyle = '#000';
     minimapCtx.lineWidth = 1;
     minimapCtx.stroke();
   }
 
-  // Update compass needle rotation to match camera azimuth
   const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
   compassBtn.style.transform = `rotate(${-az}rad)`;
 }
 
-compassBtn.addEventListener('click', () => {
-  camera.position.set(1.2, 15.2, 20.6);
-  controls.target.set(0, 1.2, -1.4);
+compassBtn.addEventListener('click', resetOverview);
+
+followBtn.addEventListener('click', () => {
+  if (followAgentId) {
+    followAgentId = null;
+    desiredFollowZoom = null;
+    updateFollowButtons();
+    renderAgentList();
+  } else {
+    startFollowing(selectedAgentId || Array.from(characters.keys())[0], true);
+  }
+});
+
+autoFollowBtn.addEventListener('click', () => {
+  autoFollowActive = !autoFollowActive;
+  updateFollowButtons();
+  addChatLine(
+    autoFollowActive
+      ? '<b>Auto-Follow enabled:</b> camera will smoothly track whichever agent is active.'
+      : '<b>Auto-Follow disabled.</b>'
+  );
+});
+
+atmoBtn.addEventListener('click', () => applyAtmosphere(atmoIndex + 1));
+
+// Keyboard shortcuts for quick Alt-Tab monitoring: 1-4 follow agent, Tab cycle, F toggle follow, A auto-follow, Space lighting, Esc overview
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const ids = Array.from(characters.keys());
+  if (e.key >= '1' && e.key <= '9') {
+    const idx = Number(e.key) - 1;
+    if (ids[idx]) startFollowing(ids[idx], true);
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    if (ids.length === 0) return;
+    const cur = ids.indexOf(followAgentId || selectedAgentId);
+    startFollowing(ids[(cur + 1) % ids.length], true);
+  } else if (e.key.toLowerCase() === 'f') {
+    followBtn.click();
+  } else if (e.key.toLowerCase() === 'a') {
+    autoFollowBtn.click();
+  } else if (e.key === 'Escape') {
+    resetOverview();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    applyAtmosphere(atmoIndex + 1);
+  }
 });
 
 // --- Demo Simulator & UI Controls ---
@@ -515,7 +657,6 @@ async function connectLiveBridge() {
   }
 }
 
-// Start with 3-agent squad in demo mode until a live OpenCode bridge responds
 loadPreset('squad');
 connectLiveBridge();
 
@@ -529,10 +670,36 @@ window.addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
+const desiredTarget = new THREE.Vector3();
+const prevTarget = new THREE.Vector3();
+const targetDelta = new THREE.Vector3();
+const camOffset = new THREE.Vector3();
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+
+  // Smooth Follow-Cam (moves target + camera together so user can still orbit freely around hero!)
+  if (followAgentId && characters.has(followAgentId)) {
+    const ch = characters.get(followAgentId);
+    desiredTarget.set(ch.pos.x, 1.35, ch.pos.z);
+    prevTarget.copy(controls.target);
+    controls.target.lerp(desiredTarget, Math.min(1, dt * 5.0));
+    targetDelta.subVectors(controls.target, prevTarget);
+    camera.position.add(targetDelta);
+
+    if (desiredFollowZoom !== null) {
+      camOffset.subVectors(camera.position, controls.target);
+      const curDist = camOffset.length();
+      const nextDist = THREE.MathUtils.lerp(curDist, desiredFollowZoom, Math.min(1, dt * 4.0));
+      camOffset.setLength(nextDist);
+      camera.position.copy(controls.target).add(camOffset);
+      if (Math.abs(curDist - desiredFollowZoom) < 0.25) {
+        desiredFollowZoom = null; // Hand zoom back to user once eased in
+      }
+    }
+  }
 
   controls.update();
   biome.update(elapsed, dt);

@@ -632,7 +632,7 @@ export function buildBiome(scene) {
   tagInteractive(pond, { type: 'station', id: 'pond', name: STATIONS.pond.name, castShadow: false });
   biomeGroup.add(pond);
 
-  // --- 9. Classic Varrock Market Stall (South-West Square Edge) ---
+  // --- 9. Classic Varrock Market Stall + Flanking Tudor Townhomes & Rose Planters ---
   const stall = new THREE.Group();
   stall.position.set(-2.2, 0.02, 7.6);
   const counter = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 1.0), timberMat);
@@ -643,7 +643,6 @@ export function buildBiome(scene) {
     p.position.set(sx, 1.1, sz);
     stall.add(p);
   }
-  // Striped red/cream Varrock tea/silk stall awning
   for (let i = 0; i < 5; i++) {
     const stripe = new THREE.Mesh(
       new THREE.BoxGeometry(0.5, 0.08, 1.35),
@@ -655,17 +654,86 @@ export function buildBiome(scene) {
   }
   biomeGroup.add(stall);
 
+  // Flanking Varrock Tudor townhomes & Bank facade with warm glowing windows
+  const glowingWindows = [];
+  const plasterMat = flatMat(0xffffff, { map: tex.plaster, flatShading: false, roughness: 0.88 });
+  const buildTudorHouse = (hx, hz, ry, labelColor) => {
+    const h = new THREE.Group();
+    h.position.set(hx, 0, hz);
+    h.rotation.y = ry;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.3, 3.6), stoneMat);
+    base.position.y = 1.15;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    h.add(base);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(4.75, 2.15, 3.9), plasterMat);
+    upper.position.y = 3.35;
+    upper.castShadow = true;
+    upper.receiveShadow = true;
+    h.add(upper);
+    const rL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.22, 2.75), roofMat);
+    rL.position.set(0, 5.05, -1.05);
+    rL.rotation.x = -0.58;
+    rL.castShadow = true;
+    h.add(rL);
+    const rR = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.22, 2.75), roofMat);
+    rR.position.set(0, 5.05, 1.05);
+    rR.rotation.x = 0.58;
+    rR.castShadow = true;
+    h.add(rR);
+    // Warm leaded-glass windows
+    const winMat = flatMat(0xffd27d, { emissive: 0xffa726, emissiveIntensity: 0.85, roughness: 0.2 });
+    glowingWindows.push(winMat);
+    for (const wx of [-1.1, 1.1]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.92, 0.14), winMat);
+      win.position.set(wx, 3.35, 1.96);
+      h.add(win);
+    }
+    // Wooden door + gilded bank/shop sign
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.85, 0.16), timberMat);
+    door.position.set(0, 0.92, 1.8);
+    h.add(door);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.34, 0.12), flatMat(labelColor, { metalness: 0.65, roughness: 0.3 }));
+    sign.position.set(0, 2.15, 1.9);
+    h.add(sign);
+    biomeGroup.add(h);
+  };
+  buildTudorHouse(-12.6, -2.5, Math.PI / 2, 0xeab308); // Varrock West Bank facade
+  buildTudorHouse(12.6, -2.5, -Math.PI / 2, 0x38bdf8); // Varrock East Guildhouse
+
+  // Stone rose planters around Varrock Square corners
+  for (const [px, pz] of [[-4.0, -0.7], [4.0, -0.7], [-4.0, 3.8], [4.0, 3.8]]) {
+    const planter = new THREE.Group();
+    planter.position.set(px, 0, pz);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 1.05), stoneMat);
+    box.position.y = 0.21;
+    box.castShadow = true;
+    planter.add(box);
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), flatMat(0x2f6b24));
+    bush.position.y = 0.56;
+    planter.add(bush);
+    for (let r = 0; r < 4; r++) {
+      const a = r * 1.57;
+      const rose = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.11, 0),
+        flatMat(r % 2 === 0 ? 0xe11d48 : 0xfacc15, { emissive: r % 2 === 0 ? 0x9f1239 : 0xca8a04, emissiveIntensity: 0.25 })
+      );
+      rose.position.set(Math.cos(a) * 0.28, 0.78, Math.sin(a) * 0.28);
+      planter.add(rose);
+    }
+    biomeGroup.add(planter);
+  }
+
   // --- 10. Varrock Courtyard Oaks, Pines, Fireflies & Clouds ---
   const treeSpots = [
     [-12.4, -8.5, 1.25, 'oak'],
     [12.4, -8.2, 1.2, 'oak'],
-    [12.8, 0.8, 1.25, 'oak'],
-    [11.8, 9.2, 1.1, 'pine'],
+    [13.2, 4.6, 1.25, 'oak'],
+    [11.8, 9.8, 1.1, 'pine'],
     [5.2, 11.4, 1.15, 'oak'],
     [-5.8, 11.4, 1.05, 'oak'],
     [-12.4, 8.8, 1.25, 'oak'],
-    [-12.8, 0.6, 1.05, 'pine'],
-    [-12.2, -3.8, 0.95, 'pine'],
+    [-13.4, 4.2, 1.05, 'pine'],
   ];
 
   for (const [tx, tz, scale, kind] of treeSpots) {
@@ -703,7 +771,7 @@ export function buildBiome(scene) {
     biomeGroup.add(tree);
   }
 
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 20; i++) {
     const ff = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     const base = new THREE.Vector3((Math.random() - 0.5) * 18, 1.0 + Math.random() * 2.5, (Math.random() - 0.5) * 16);
     ff.position.copy(base);
@@ -727,16 +795,23 @@ export function buildBiome(scene) {
 
   scene.add(biomeGroup);
 
+  let lightBoost = 1.0;
+
   return {
     group: biomeGroup,
+    setAtmosphere(mode) {
+      lightBoost = mode === 'dusk' ? 1.85 : mode === 'golden' ? 1.25 : 0.75;
+      const winGlow = mode === 'dusk' ? 1.7 : mode === 'golden' ? 0.9 : 0.25;
+      for (const wm of glowingWindows) wm.emissiveIntensity = winGlow;
+    },
     triggerDummyHit() {
       animated.dummyWobble = 1.0;
     },
     update(time, dt) {
       const flicker = Math.sin(time * 13) * 0.18 + Math.cos(time * 21) * 0.12;
-      animated.forgeLight.intensity = 2.8 + flicker * 1.2;
+      animated.forgeLight.intensity = (2.8 + flicker * 1.2) * lightBoost;
       for (const tl of animated.torchLights) {
-        tl.intensity = 1.65 + flicker * 0.65;
+        tl.intensity = (1.65 + flicker * 0.65) * lightBoost;
       }
 
       animated.flames.forEach((fl, i) => {
@@ -767,8 +842,8 @@ export function buildBiome(scene) {
       animated.altarCrystal.rotation.y = time * 1.0;
       animated.altarCrystal.position.y = 3.25 + Math.sin(time * 2.4) * 0.18;
       animated.altarRing.rotation.y = -time * 1.25;
-      animated.altarBeam.material.opacity = 0.15 + Math.sin(time * 2.8) * 0.06;
-      animated.altarLight.intensity = 2.8 + Math.sin(time * 3.1) * 0.55;
+      animated.altarBeam.material.opacity = (0.15 + Math.sin(time * 2.8) * 0.06) * Math.min(1.5, lightBoost);
+      animated.altarLight.intensity = (2.8 + Math.sin(time * 3.1) * 0.55) * lightBoost;
 
       for (const wm of animated.waterMats) wm.uniforms.uTime.value = time;
       animated.bobber.position.y = -0.16 + Math.sin(time * 3.2) * 0.04;
@@ -786,7 +861,7 @@ export function buildBiome(scene) {
         ff.mesh.position.x = ff.base.x + Math.sin(time * ff.speed + ff.phase) * 0.7;
         ff.mesh.position.y = ff.base.y + Math.cos(time * ff.speed * 1.4 + ff.phase) * 0.35;
         ff.mesh.position.z = ff.base.z + Math.cos(time * ff.speed + ff.phase) * 0.7;
-        ff.mesh.scale.setScalar(0.65 + Math.sin(time * 5 + ff.phase) * 0.35);
+        ff.mesh.scale.setScalar((0.65 + Math.sin(time * 5 + ff.phase) * 0.35) * Math.min(1.5, lightBoost));
       }
       for (const c of animated.clouds) {
         c.group.position.x += dt * c.speed;
