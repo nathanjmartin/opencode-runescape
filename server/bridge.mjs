@@ -256,8 +256,71 @@ function serveStatic(reqPath, res) {
   fs.createReadStream(target).pipe(res);
 }
 
+// Local numeric-only XP stats persistence (never stores prompts, code, or paths)
+const STATS_DIR = path.join(os.homedir(), '.local', 'share', 'gielinorcode');
+const STATS_FILE = path.join(STATS_DIR, 'stats.json');
+const ALLOWED_SKILLS = ['Smithing', 'Mining', 'Runecrafting', 'Defence', 'Woodcutting', 'Fishing', 'Firemaking', 'Construction'];
+
+function loadStats() {
+  try {
+    if (fs.existsSync(STATS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
+      const skills = {};
+      for (const s of ALLOWED_SKILLS) skills[s] = Math.max(0, Math.floor(Number(parsed?.skills?.[s] || 0)));
+      return { skills, completedLoops: Math.max(0, Math.floor(Number(parsed?.completedLoops || 0))) };
+    }
+  } catch {
+    // ignore corrupt stats file
+  }
+  const skills = {};
+  for (const s of ALLOWED_SKILLS) skills[s] = 0;
+  return { skills, completedLoops: 0 };
+}
+
+function saveStats(raw) {
+  const cur = loadStats();
+  for (const s of ALLOWED_SKILLS) {
+    const val = Math.floor(Number(raw?.skills?.[s] || 0));
+    if (Number.isFinite(val) && val > cur.skills[s]) cur.skills[s] = val;
+  }
+  const loops = Math.floor(Number(raw?.completedLoops || 0));
+  if (Number.isFinite(loops) && loops > cur.completedLoops) cur.completedLoops = loops;
+  try {
+    fs.mkdirSync(STATS_DIR, { recursive: true });
+    fs.writeFileSync(STATS_FILE, JSON.stringify(cur, null, 2));
+  } catch {
+    // non-fatal
+  }
+  return cur;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+
+  if (req.method === 'GET' && url.pathname === '/api/stats') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(loadStats()));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/stats') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 8192) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const updated = saveStats(JSON.parse(body || '{}'));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(updated));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end('{"ok":false}');
+      }
+    });
+    return;
+  }
 
   if (req.method === 'GET' && url.pathname === '/api/state') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });

@@ -686,6 +686,205 @@ body,
   color: var(--osrs-yellow);
 }
 
+/* OSRS Panel Tabs (Agents / Skills / Quest) */
+.osrs-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.osrs-tab {
+  background: linear-gradient(180deg, #4b4032 0%, #2c241b 100%);
+  color: var(--text-muted);
+  border: 2px solid #19140e;
+  border-radius: 3px;
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.osrs-tab.active {
+  background: linear-gradient(180deg, #755b33 0%, #4b391f 100%);
+  color: var(--osrs-yellow);
+  border-color: #c29a48;
+}
+
+.tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tab-pane.hidden {
+  display: none;
+}
+
+/* OSRS 2-Column Skills Grid */
+.skill-total-lvl {
+  color: var(--osrs-yellow);
+  font-size: 11px;
+}
+
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.skill-cell {
+  background: linear-gradient(180deg, #3c3327 0%, #241e17 100%);
+  border: 1px solid #15110c;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.14);
+  border-radius: 3px;
+  padding: 5px 6px;
+}
+
+.skill-cell-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.skill-cell-name {
+  color: #e6d5b8;
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.skill-cell-lvl {
+  color: var(--osrs-yellow);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.skill-bar {
+  height: 4px;
+  background: #14100b;
+  border-radius: 2px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.skill-bar-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+/* OSRS Parchment Quest Journal */
+.quest-parchment {
+  background: linear-gradient(180deg, #d7c39c 0%, #c1a878 100%);
+  color: #1f170e;
+  border: 2px solid #59462d;
+}
+
+.quest-title {
+  font-weight: 900;
+  font-size: 12px;
+  color: #7c1c1c;
+  border-bottom: 1px solid rgba(58, 42, 22, 0.35);
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+
+.quest-meta {
+  font-size: 11px;
+  color: #46341f;
+  margin-bottom: 6px;
+}
+
+.quest-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.quest-step.done {
+  color: #166534;
+  text-decoration: line-through;
+}
+
+.quest-step.active {
+  color: #9a3412;
+}
+
+.quest-step.failed {
+  color: #b91c1c;
+}
+
+.quest-step.pending {
+  color: #52422d;
+}
+
+/* Dark Wizard Bug Boss Overlay */
+.boss-tag {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fda4af;
+  background: rgba(36, 12, 54, 0.88);
+  border: 1px solid #c026d3;
+  border-radius: 3px;
+  padding: 1px 6px;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.boss-bar {
+  width: 64px;
+  height: 6px;
+}
+
+/* Classic OSRS Level-Up Congratulations Banner */
+.levelup-banner {
+  position: fixed;
+  bottom: 172px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #e5d2ab 0%, #c6ae7d 100%);
+  border: 3px solid #5b482e;
+  outline: 2px solid #19140e;
+  border-radius: 4px;
+  padding: 10px 22px;
+  text-align: center;
+  color: #1f170e;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+  z-index: 40;
+  animation: lvlPop 0.25s ease-out;
+}
+
+.levelup-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #154291;
+  margin-bottom: 2px;
+}
+
+.levelup-sub {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.levelup-num {
+  color: #b45309;
+  font-weight: 900;
+}
+
+@keyframes lvlPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 @media (max-width: 820px) {
   #control-panel {
     width: 228px;

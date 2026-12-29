@@ -35,8 +35,9 @@
         </div>
         <button id="follow-btn" class="stone-btn" title="Follow selected agent (F / Tab / 1-4)">Follow: Off</button>
         <button id="autofollow-btn" class="stone-btn" title="Automatically follow whichever agent is active (A)">Auto-Follow</button>
-        <button id="atmo-btn" class="stone-btn" title="Cycle RuneLite 117 HD lighting (Space)">Golden Hour</button>
-        <button id="snow-btn" class="stone-btn" title="Toggle Winter Snow (W)">Snow: Off</button>
+        <button id="atmo-btn" class="stone-btn" title="Cycle 117 HD lighting & Real Clock Sync (Space)">Golden Hour</button>
+        <button id="weather-btn" class="stone-btn" title="Cycle Weather: Clear / Snow / Rain (W)">Weather: Clear</button>
+        <button id="sound-btn" class="stone-btn" title="Toggle procedural OSRS SFX & Approval Alerts (M)">Sound: Off</button>
         <button id="toggle-panel-btn" class="stone-btn" title="Toggle Controls">Controls</button>
       </header>
 
@@ -62,50 +63,80 @@
       <section id="chatbox" aria-label="Agent activity log">
         <div class="chatbox-header">
           <span>Activity Log</span>
-          <span class="chatbox-hint">Right-click any agent or station to Examine</span>
+          <span class="chatbox-hint">Right-click to Examine · 1-4 Follow · W Weather · M Sound</span>
         </div>
         <div id="chat-lines"></div>
       </section>
 
-      <!-- Right Side Stone Panel (Roster, Mode, Simulator) -->
+      <!-- Right Side Stone Panel (OSRS Tabs: Agents / Skills / Quest) -->
       <aside id="control-panel" class="stone-panel">
-        <div class="panel-section">
-          <div class="section-title">Configured Agents</div>
-          <div id="agent-list" class="agent-list"></div>
+        <div class="osrs-tabs" role="tablist">
+          <button class="osrs-tab active" data-tab="agents" role="tab">Agents</button>
+          <button class="osrs-tab" data-tab="skills" role="tab">Skills</button>
+          <button class="osrs-tab" data-tab="quest" role="tab">Quest</button>
         </div>
 
-        <div class="panel-section" id="sim-section">
-          <div class="section-title">
-            <span>Roster &amp; Demo Controls</span>
-            <label class="inline-toggle">
-              <input type="checkbox" id="auto-sim-toggle" checked />
-              <span>Auto</span>
-            </label>
+        <!-- Tab 1: Roster & Demo Controls -->
+        <div class="tab-pane" id="tab-agents">
+          <div class="panel-section">
+            <div class="section-title">Configured Agents</div>
+            <div id="agent-list" class="agent-list"></div>
           </div>
-          <div class="preset-row">
-            <button class="stone-btn small" data-preset="single">1 Agent (Default)</button>
-            <button class="stone-btn small" data-preset="duo">2 Agents</button>
-            <button class="stone-btn small active" data-preset="squad">4-Agent Squad</button>
-          </div>
-          <div class="action-grid">
-            <button class="stone-btn small" data-sim-action="edit">Smith (Edit)</button>
-            <button class="stone-btn small" data-sim-action="grep">Mine (Grep)</button>
-            <button class="stone-btn small" data-sim-action="thinking">Altar (Think)</button>
-            <button class="stone-btn small" data-sim-action="bash">Spar (Bash)</button>
-            <button class="stone-btn small" data-sim-action="permission">Permission</button>
-            <button class="stone-btn small" data-sim-action="idle">Go Idle</button>
+
+          <div class="panel-section" id="sim-section">
+            <div class="section-title">
+              <span>Roster &amp; Demo Controls</span>
+              <label class="inline-toggle">
+                <input type="checkbox" id="auto-sim-toggle" checked />
+                <span>Auto</span>
+              </label>
+            </div>
+            <div class="preset-row">
+              <button class="stone-btn small" data-preset="single">1 Agent</button>
+              <button class="stone-btn small" data-preset="duo">2 Agents</button>
+              <button class="stone-btn small active" data-preset="squad">4-Agent Squad</button>
+            </div>
+            <div class="action-grid">
+              <button class="stone-btn small" data-sim-action="edit">Smith (Edit)</button>
+              <button class="stone-btn small" data-sim-action="grep">Mine (Grep)</button>
+              <button class="stone-btn small" data-sim-action="thinking">Altar (Think)</button>
+              <button class="stone-btn small" data-sim-action="bash">Boss (Tests)</button>
+              <button class="stone-btn small" data-sim-action="fail">Fail Test</button>
+              <button class="stone-btn small" data-sim-action="permission">Approval (!)</button>
+              <button class="stone-btn small" data-sim-action="sleep">Sleep Home</button>
+              <button class="stone-btn small" data-sim-action="idle">AFK Idle</button>
+            </div>
           </div>
         </div>
 
-        <div class="panel-section legend-section">
-          <div class="section-title">Varrock Landmarks</div>
-          <ul class="legend-list">
-            <li><span class="dot" style="background:#f97316"></span>Horvik's Smithy — Edit / Write</li>
-            <li><span class="dot" style="background:#38bdf8"></span>Varrock East Mine — Read / Grep</li>
-            <li><span class="dot" style="background:#a855f7"></span>Aubury's Altar — Thinking</li>
-            <li><span class="dot" style="background:#ef4444"></span>Guard Dummies — Bash / Tests</li>
-            <li><span class="dot" style="background:#22c55e"></span>Trees &amp; Canal — Idle (WC / Fish)</li>
-          </ul>
+        <!-- Tab 2: Persistent OSRS Skills Tab -->
+        <div class="tab-pane hidden" id="tab-skills">
+          <div class="panel-section">
+            <div class="section-title">
+              <span>Varrock Skills</span>
+              <span id="total-level-badge" class="skill-total-lvl">Total: 8</span>
+            </div>
+            <div id="skills-grid" class="skills-grid"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: SWE Loop Quest Tracker -->
+        <div class="tab-pane hidden" id="tab-quest">
+          <div class="panel-section quest-parchment">
+            <div class="quest-title">Quest: Secure Ship Loop</div>
+            <div class="quest-meta">Loops Completed: <b id="quest-loops">0</b></div>
+            <ul id="quest-steps" class="quest-steps"></ul>
+          </div>
+          <div class="panel-section legend-section">
+            <div class="section-title">Varrock Landmarks</div>
+            <ul class="legend-list">
+              <li><span class="dot" style="background:#f97316"></span>Horvik's Smithy &amp; Bonfire</li>
+              <li><span class="dot" style="background:#38bdf8"></span>Varrock East Mine — Read / Grep</li>
+              <li><span class="dot" style="background:#a855f7"></span>Aubury's Altar — Local LLM</li>
+              <li><span class="dot" style="background:#ef4444"></span>Boss Arena — Bash / Test Runs</li>
+              <li><span class="dot" style="background:#22c55e"></span>6 Trees, Canal &amp; 4 Cottages — Idle</li>
+            </ul>
+          </div>
         </div>
       </aside>
 

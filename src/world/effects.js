@@ -10,6 +10,7 @@ export class EffectsManager {
     this.overlayLayer = overlayLayer;
     this.xpDropLayer = xpDropLayer;
     this.particles = [];
+    this.owls = [];
     this.agentOverlays = new Map();
     this.sharedGeo = new THREE.OctahedronGeometry(0.085, 0);
   }
@@ -29,6 +30,77 @@ export class EffectsManager {
       this.scene.add(mesh);
       this.particles.push({ mesh, vel, life: 0.55 + Math.random() * 0.35, maxLife: 0.9 });
     }
+  }
+
+  spawnFireworks(origin) {
+    const palette = [0xfef08a, 0xfacc15, 0xf97316, 0x38bdf8, 0xf43f5e];
+    for (let wave = 0; wave < 3; wave++) {
+      setTimeout(() => {
+        const center = origin.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 2.8 + wave * 0.55, (Math.random() - 0.5) * 0.7));
+        for (let i = 0; i < 18; i++) {
+          const col = palette[(i + wave) % palette.length];
+          const mat = new THREE.MeshBasicMaterial({ color: col });
+          const mesh = new THREE.Mesh(this.sharedGeo, mat);
+          mesh.position.copy(center);
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const spd = 2.4 + Math.random() * 2.2;
+          const vel = new THREE.Vector3(
+            Math.sin(phi) * Math.cos(theta) * spd,
+            Math.cos(phi) * spd + 1.4,
+            Math.sin(phi) * Math.sin(theta) * spd
+          );
+          this.scene.add(mesh);
+          this.particles.push({ mesh, vel, life: 0.95 + Math.random() * 0.4, maxLife: 1.35 });
+        }
+      }, wave * 240);
+    }
+  }
+
+  spawnHandoffOwl(fromPos, toPos, accentHex = 0xfef08a) {
+    const owl = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: accentHex, emissiveIntensity: 0.55, flatShading: true })
+    );
+    owl.add(body);
+
+    const wingGeo = new THREE.BoxGeometry(0.52, 0.05, 0.22);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xe7d6b5, emissive: accentHex, emissiveIntensity: 0.35, flatShading: true });
+    const leftWing = new THREE.Mesh(wingGeo, wingMat);
+    leftWing.position.set(-0.3, 0.05, 0);
+    const rightWing = new THREE.Mesh(wingGeo, wingMat);
+    rightWing.position.set(0.3, 0.05, 0);
+    owl.add(leftWing, rightWing);
+
+    // Carried scroll glow underneath
+    const scroll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 0.32, 6),
+      new THREE.MeshBasicMaterial({ color: accentHex })
+    );
+    scroll.rotation.z = Math.PI / 2;
+    scroll.position.y = -0.22;
+    owl.add(scroll);
+
+    const start = fromPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+    const end = toPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+    owl.position.copy(start);
+    this.scene.add(owl);
+    this.owls.push({ group: owl, leftWing, rightWing, start, end, t: 0, duration: 1.15, accentHex, sparkAccum: 0 });
+  }
+
+  showLevelUpBanner(agentName, skill, level) {
+    const existing = document.getElementById('levelup-banner');
+    if (existing) existing.remove();
+    const el = document.createElement('div');
+    el.id = 'levelup-banner';
+    el.className = 'levelup-banner';
+    el.innerHTML = `
+      <div class="levelup-title">Congratulations, ${agentName}!</div>
+      <div class="levelup-sub">Your <b>${skill}</b> level is now <span class="levelup-num">${level}</span>!</div>
+    `;
+    this.overlayLayer.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
   }
 
   spawnXpDrop(skill, amount, color = '#f97316') {
@@ -52,7 +124,7 @@ export class EffectsManager {
     setTimeout(() => el.remove(), 1200);
   }
 
-  syncOverlays(characters, camera, viewportEl) {
+  syncOverlays(characters, camera, viewportEl, bossInfo = null) {
     const activeIds = new Set(characters.map((c) => c.agent.id));
     for (const [id, dom] of this.agentOverlays.entries()) {
       if (!activeIds.has(id)) {
@@ -101,7 +173,36 @@ export class EffectsManager {
       dom.barFill.style.width = ch.state.status === 'permission' ? '45%' : '100%';
       dom.barFill.style.background = ch.state.status === 'permission' ? '#eab308' : '#22c55e';
 
-      dom.plate.textContent = `${ch.agent.name} (lvl-${ch.agent.level})`;
+      dom.plate.textContent = ch.isSleepingInside
+        ? `${ch.agent.name} (Sleeping)`
+        : `${ch.agent.name} (lvl-${ch.agent.level})`;
+    }
+
+    // Optional Boss HP Bar overlay above Varrock Dark Wizard Bug Boss
+    let bossDom = document.getElementById('boss-overlay');
+    if (bossInfo && bossInfo.active) {
+      if (!bossDom) {
+        bossDom = document.createElement('div');
+        bossDom.id = 'boss-overlay';
+        bossDom.className = 'overhead-wrap';
+        bossDom.innerHTML = `<div class="boss-tag">Dark Wizard Bug (lvl-72)</div><div class="overhead-bar boss-bar"><div class="overhead-bar-fill" id="boss-hp-fill"></div></div>`;
+        this.overlayLayer.appendChild(bossDom);
+      }
+      const bpt = this.project(bossInfo.anchor, camera, viewportEl);
+      if (bpt.visible) {
+        bossDom.style.display = 'flex';
+        bossDom.style.left = `${bpt.x}px`;
+        bossDom.style.top = `${bpt.y}px`;
+        const fill = document.getElementById('boss-hp-fill');
+        if (fill) {
+          fill.style.width = `${Math.max(0, Math.min(100, bossInfo.hpPct))}%`;
+          fill.style.background = bossInfo.failing ? '#ef4444' : '#22c55e';
+        }
+      } else {
+        bossDom.style.display = 'none';
+      }
+    } else if (bossDom) {
+      bossDom.style.display = 'none';
     }
   }
 
@@ -131,6 +232,29 @@ export class EffectsManager {
       p.mesh.rotation.y += dt * 5;
       const s = Math.max(0.01, p.life / p.maxLife);
       p.mesh.scale.setScalar(s);
+    }
+
+    for (let i = this.owls.length - 1; i >= 0; i--) {
+      const o = this.owls[i];
+      o.t += dt / o.duration;
+      if (o.t >= 1) {
+        this.spawnBurst(o.end, o.accentHex, 6, 1.8);
+        this.scene.remove(o.group);
+        this.owls.splice(i, 1);
+        continue;
+      }
+      const pos = o.start.clone().lerp(o.end, o.t);
+      pos.y += Math.sin(o.t * Math.PI) * 3.1;
+      o.group.position.copy(pos);
+      o.group.lookAt(o.end.x, pos.y, o.end.z);
+      const flap = Math.sin(o.t * Math.PI * 12) * 0.65;
+      o.leftWing.rotation.z = flap;
+      o.rightWing.rotation.z = -flap;
+      o.sparkAccum += dt;
+      if (o.sparkAccum > 0.08) {
+        o.sparkAccum = 0;
+        this.spawnBurst(pos, o.accentHex, 1, 0.8);
+      }
     }
   }
 }

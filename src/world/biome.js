@@ -802,6 +802,64 @@ export function buildBiome(scene) {
   combat.add(dummyGroup);
   animated.dummyGroup = dummyGroup;
 
+  // Test Suite Boss Fight: Varrock Dark Wizard ("Bug Boss") + Golden OSRS Loot Beam!
+  const bossGroup = new THREE.Group();
+  bossGroup.position.set(0, 0.08, 0);
+  bossGroup.visible = false;
+  const bossRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.68, 1.85, 8), flatMat(0x2e1065, { roughness: 0.8 }));
+  bossRobe.position.y = 0.95;
+  bossRobe.castShadow = true;
+  bossGroup.add(bossRobe);
+  const bossTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.16, 8), flatMat(0xdc2626, { emissive: 0x991b1b, emissiveIntensity: 0.6 }));
+  bossTrim.position.y = 1.62;
+  bossGroup.add(bossTrim);
+  const bossHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), flatMat(0x1e1b4b));
+  bossHead.position.y = 2.02;
+  bossGroup.add(bossHead);
+  const bossHat = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.92, 7), flatMat(0x1e1b4b));
+  bossHat.position.y = 2.58;
+  bossGroup.add(bossHat);
+  for (const ex of [-0.12, 0.12]) {
+    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+    eye.position.set(ex, 2.05, 0.32);
+    bossGroup.add(eye);
+  }
+  const bossStaff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.25, 6), flatMat(0x27190f));
+  bossStaff.position.set(0.62, 1.2, 0.15);
+  bossGroup.add(bossStaff);
+  const bossOrb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.22, 0),
+    flatMat(0xef4444, { emissive: 0xdc2626, emissiveIntensity: 1.6 })
+  );
+  bossOrb.position.set(0.62, 2.42, 0.15);
+  bossGroup.add(bossOrb);
+  const bossAura = createGlowSprite(0xc026d3, 3.8, 0.72);
+  bossAura.position.y = 1.6;
+  bossGroup.add(bossAura);
+  combat.add(bossGroup);
+
+  const lootBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.55, 8.2, 10, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  lootBeam.position.set(0, 4.15, 0);
+  lootBeam.visible = false;
+  combat.add(lootBeam);
+  const lootChest = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.36, 0.38),
+    flatMat(0xfacc15, { emissive: 0xd97706, emissiveIntensity: 0.9, metalness: 0.7 })
+  );
+  lootChest.position.set(0, 0.25, 0);
+  lootChest.visible = false;
+  combat.add(lootChest);
+
   tagInteractive(combat, { type: 'station', id: 'combat', name: STATIONS.combat.name });
   biomeGroup.add(combat);
 
@@ -866,6 +924,7 @@ export function buildBiome(scene) {
 
   // 4 Individual Hero Cottages around Varrock Square (Developer, Tester, Reviewer, Threat Modeler)
   const glowingWindows = [];
+  const cottageData = [];
   const snowCaps = [];
   const plasterMat = flatMat(0xffffff, { map: tex.plaster, flatShading: false, roughness: 0.88 });
   const buildHeroCottage = (hx, hz, ry, signColor, ownerLabel) => {
@@ -892,6 +951,28 @@ export function buildBiome(scene) {
     rR.rotation.x = 0.58;
     rR.castShadow = true;
     h.add(rR);
+    // Stone hearth chimney on the roof
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.85, 0.66), stoneMat);
+    chimney.position.set(1.45, 5.2, -0.7);
+    chimney.castShadow = true;
+    h.add(chimney);
+    const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.16, 0.82), darkStoneMat);
+    chimneyCap.position.set(1.45, 6.14, -0.7);
+    h.add(chimneyCap);
+
+    // Cozy smoke puffs that animate whenever this cottage's owner is sleeping indoors!
+    const smokePuffs = [];
+    for (let s = 0; s < 4; s++) {
+      const puff = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.24, 0),
+        flatMat(0xe7e5e4, { transparent: true, opacity: 0.36, roughness: 1 })
+      );
+      puff.position.set(1.45, 6.35 + s * 0.5, -0.7);
+      puff.visible = false;
+      h.add(puff);
+      smokePuffs.push({ mesh: puff, offset: s * 0.25 });
+    }
+
     // Optional snow blankets on roof (visible when Snow mode is active!)
     const snowMat = flatMat(0xf1f5f9, { roughness: 0.95 });
     const sL = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.14, 2.68), snowMat);
@@ -921,6 +1002,7 @@ export function buildBiome(scene) {
     h.add(sign);
     tagInteractive(h, { type: 'station', id: 'home', name: `${ownerLabel}'s Cottage` });
     biomeGroup.add(h);
+    cottageData.push({ winMat, smokePuffs, sleeping: false });
   };
   buildHeroCottage(-12.6, -2.5, Math.PI / 2, 0xe67e22, 'Developer');
   buildHeroCottage(12.6, -2.5, -Math.PI / 2, 0x22c55e, 'Tester');
@@ -1092,7 +1174,7 @@ export function buildBiome(scene) {
     animated.clouds.push({ group: cloud, speed: 0.35 + (c % 3) * 0.14 });
   }
 
-  // 3D Falling Snow Particle System (toggled with Snow button / W key)
+  // 3D Falling Snow Particle System
   const SNOW_COUNT = 420;
   const snowPositions = new Float32Array(SNOW_COUNT * 3);
   for (let i = 0; i < SNOW_COUNT; i++) {
@@ -1109,23 +1191,82 @@ export function buildBiome(scene) {
   snowPoints.visible = false;
   biomeGroup.add(snowPoints);
 
+  // 3D Slanted Rain Streaks Particle System
+  const RAIN_COUNT = 380;
+  const rainPos = new Float32Array(RAIN_COUNT * 6);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    const rx = (Math.random() - 0.5) * 34;
+    const ry = Math.random() * 16;
+    const rz = (Math.random() - 0.5) * 32;
+    rainPos[i * 6] = rx;
+    rainPos[i * 6 + 1] = ry;
+    rainPos[i * 6 + 2] = rz;
+    rainPos[i * 6 + 3] = rx - 0.14;
+    rainPos[i * 6 + 4] = ry - 0.72;
+    rainPos[i * 6 + 5] = rz;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainLines = new THREE.LineSegments(
+    rainGeo,
+    new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.52 })
+  );
+  rainLines.visible = false;
+  biomeGroup.add(rainLines);
+
   scene.add(biomeGroup);
 
   let lightBoost = 1.0;
-  let snowEnabled = false;
+  let baseWinGlow = 0.9;
+  let weatherMode = 'clear';
+  let bossActive = false;
+  let bossFailing = false;
+  let lootBeamTimer = 0;
+
+  function applyWeather(mode) {
+    weatherMode = mode;
+    const isSnow = mode === 'snow';
+    const isRain = mode === 'rain';
+    snowPoints.visible = isSnow;
+    rainLines.visible = isRain;
+    for (const sc of snowCaps) sc.visible = isSnow;
+    terrain.material.color.setHex(isSnow ? 0xdbeafe : isRain ? 0xcbd5e1 : 0xffffff);
+    terrain.material.roughness = isRain ? 0.42 : 0.92;
+  }
 
   return {
     group: biomeGroup,
+    setWeather(mode) {
+      applyWeather(mode);
+    },
     setSnow(enabled) {
-      snowEnabled = enabled;
-      snowPoints.visible = enabled;
-      for (const sc of snowCaps) sc.visible = enabled;
-      terrain.material.color.setHex(enabled ? 0xdbeafe : 0xffffff);
+      applyWeather(enabled ? 'snow' : 'clear');
+    },
+    setBossState(active, failing = false, triggerLoot = false) {
+      bossActive = active;
+      bossFailing = failing;
+      bossGroup.visible = active;
+      dummyGroup.visible = !active;
+      if (triggerLoot) {
+        lootBeamTimer = 3.2;
+        lootBeam.visible = true;
+        lootChest.visible = true;
+      }
+    },
+    setSleepingCottages(slotSet) {
+      cottageData.forEach((c, idx) => {
+        c.sleeping = slotSet.has(idx);
+        c.winMat.emissiveIntensity = c.sleeping ? Math.max(1.85, baseWinGlow + 0.95) : baseWinGlow;
+        for (const p of c.smokePuffs) p.mesh.visible = c.sleeping;
+      });
     },
     setAtmosphere(mode) {
       lightBoost = mode === 'dusk' ? 1.85 : mode === 'golden' ? 1.25 : 0.75;
-      const winGlow = mode === 'dusk' ? 1.7 : mode === 'golden' ? 0.9 : 0.25;
-      for (const wm of glowingWindows) wm.emissiveIntensity = winGlow;
+      baseWinGlow = mode === 'dusk' ? 1.7 : mode === 'golden' ? 0.9 : 0.25;
+      for (const wm of glowingWindows) wm.emissiveIntensity = baseWinGlow;
+      cottageData.forEach((c) => {
+        if (c.sleeping) c.winMat.emissiveIntensity = Math.max(1.85, baseWinGlow + 0.95);
+      });
       for (const gs of animated.glowSprites) gs.material.opacity = mode === 'dusk' ? 1.0 : mode === 'golden' ? 0.72 : 0.32;
       if (mode === 'dusk') {
         skyDome.mat.uniforms.uZenith.value.setHex(0x0c1428);
@@ -1203,6 +1344,21 @@ export function buildBiome(scene) {
         sp.mesh.material.opacity = (1 - cycle) * 0.4;
       }
 
+      // Cozy rising chimney smoke on any cottage where a hero is sleeping indoors!
+      for (const c of cottageData) {
+        if (!c.sleeping) continue;
+        for (const p of c.smokePuffs) {
+          const cyc = (time * 0.32 + p.offset) % 1;
+          p.mesh.position.set(
+            1.45 + Math.sin(time * 1.3 + p.offset * 6) * 0.24 + cyc * 0.35,
+            6.3 + cyc * 2.6,
+            -0.7 + Math.cos(time * 1.0 + p.offset * 5) * 0.18
+          );
+          p.mesh.scale.setScalar(0.65 + cyc * 1.45);
+          p.mesh.material.opacity = (1 - cyc) * 0.38;
+        }
+      }
+
       animated.altarCrystal.rotation.y = time * 1.0;
       animated.altarCrystal.position.y = 3.25 + Math.sin(time * 2.4) * 0.18;
       animated.altarRing.rotation.y = -time * 1.25;
@@ -1218,6 +1374,25 @@ export function buildBiome(scene) {
         animated.dummyGroup.rotation.x = Math.cos(time * 22) * 0.18 * animated.dummyWobble;
       } else {
         animated.dummyGroup.rotation.set(0, 0, 0);
+      }
+
+      // Dark Wizard Bug Boss idle hover & wobble when struck
+      if (bossActive) {
+        bossGroup.position.y = 0.12 + Math.sin(time * 3.2) * 0.14;
+        bossGroup.rotation.y = -Math.PI * 0.45 + Math.sin(time * 1.6) * 0.2;
+        bossGroup.rotation.z = Math.sin(time * 26) * 0.22 * animated.dummyWobble;
+        bossOrb.rotation.y = time * 3.0;
+        bossOrb.scale.setScalar(bossFailing ? 1.25 + Math.sin(time * 12) * 0.25 : 1.0);
+      }
+      if (lootBeamTimer > 0) {
+        lootBeamTimer = Math.max(0, lootBeamTimer - dt);
+        lootBeam.rotation.y = time * 1.5;
+        lootBeam.material.opacity = Math.min(0.45, lootBeamTimer * 0.25);
+        lootChest.rotation.y = time * 1.8;
+        if (lootBeamTimer <= 0) {
+          lootBeam.visible = false;
+          lootChest.visible = false;
+        }
       }
 
       for (const t of animated.trees) t.group.rotation.z = Math.sin(time * 0.9 + t.phase) * 0.022;
@@ -1240,7 +1415,7 @@ export function buildBiome(scene) {
         c.group.position.x += dt * c.speed;
         if (c.group.position.x > 26) c.group.position.x = -26;
       }
-      if (snowEnabled) {
+      if (weatherMode === 'snow') {
         const arr = snowGeo.attributes.position.array;
         for (let i = 0; i < SNOW_COUNT; i++) {
           arr[i * 3] += Math.sin(time * 0.9 + i) * dt * 0.45;
@@ -1251,6 +1426,27 @@ export function buildBiome(scene) {
           }
         }
         snowGeo.attributes.position.needsUpdate = true;
+      } else if (weatherMode === 'rain') {
+        const arr = rainGeo.attributes.position.array;
+        for (let i = 0; i < RAIN_COUNT; i++) {
+          const drop = dt * (14.5 + (i % 4) * 1.8);
+          arr[i * 6] -= drop * 0.16;
+          arr[i * 6 + 1] -= drop;
+          arr[i * 6 + 3] = arr[i * 6] - 0.14;
+          arr[i * 6 + 4] = arr[i * 6 + 1] - 0.72;
+          if (arr[i * 6 + 1] < 0.2) {
+            const rx = (Math.random() - 0.5) * 34;
+            const ry = 15.5 + Math.random() * 2;
+            const rz = (Math.random() - 0.5) * 32;
+            arr[i * 6] = rx;
+            arr[i * 6 + 1] = ry;
+            arr[i * 6 + 2] = rz;
+            arr[i * 6 + 3] = rx - 0.14;
+            arr[i * 6 + 4] = ry - 0.72;
+            arr[i * 6 + 5] = rz;
+          }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
       }
     },
   };

@@ -5,6 +5,8 @@ import { AgentCharacter } from './world/character.js';
 import { EffectsManager } from './world/effects.js';
 import { STATIONS, mapToolToActivity, getExamineLine } from './state/mapping.js';
 import { ROSTER_PRESETS, DemoSimulator } from './state/simulator.js';
+import { SkillTracker } from './state/skills.js';
+import { SoundEngine } from './audio/sfx.js';
 
 // --- DOM References ---
 const viewport = document.getElementById('viewport');
@@ -18,12 +20,17 @@ const orbActive = document.getElementById('orb-active');
 const orbTotal = document.getElementById('orb-total');
 const chatLines = document.getElementById('chat-lines');
 const agentListEl = document.getElementById('agent-list');
+const skillsGridEl = document.getElementById('skills-grid');
+const totalLevelBadge = document.getElementById('total-level-badge');
+const questStepsEl = document.getElementById('quest-steps');
+const questLoopsEl = document.getElementById('quest-loops');
 const controlPanel = document.getElementById('control-panel');
 const togglePanelBtn = document.getElementById('toggle-panel-btn');
 const followBtn = document.getElementById('follow-btn');
 const autoFollowBtn = document.getElementById('autofollow-btn');
 const atmoBtn = document.getElementById('atmo-btn');
-const snowBtn = document.getElementById('snow-btn');
+const weatherBtn = document.getElementById('weather-btn');
+const soundBtn = document.getElementById('sound-btn');
 const autoSimToggle = document.getElementById('auto-sim-toggle');
 const contextMenu = document.getElementById('context-menu');
 const compassBtn = document.getElementById('compass-btn');
@@ -55,7 +62,7 @@ controls.maxDistance = 32;
 controls.maxPolarAngle = Math.PI / 2.22;
 controls.minPolarAngle = 0.28;
 
-// 117 HD Atmosphere Presets (Golden Hour / Midday / Varrock Dusk)
+// 117 HD Atmosphere Presets (Golden Hour / Midday / Varrock Dusk / Real Clock Sync)
 const ATMOSPHERES = [
   {
     key: 'golden',
@@ -96,6 +103,10 @@ const ATMOSPHERES = [
     sunPos: [-16, 10, -14],
     exposure: 1.18,
   },
+  {
+    key: 'clock',
+    label: 'Real Clock',
+  },
 ];
 let atmoIndex = 0;
 
@@ -115,20 +126,51 @@ sun.shadow.camera.bottom = -22;
 sun.shadow.bias = -0.0007;
 scene.add(sun);
 
-// --- World, Effects & Roster State ---
+// --- World, Effects, Skills, SFX & Roster State ---
 const biome = buildBiome(scene);
 const effects = new EffectsManager(scene, overlayLayer, xpDropLayer);
+const skills = new SkillTracker();
+const sfx = new SoundEngine();
 const characters = new Map();
 let selectedAgentId = null;
 let followAgentId = null;
+let lastActiveAgentId = null;
 let autoFollowActive = false;
 let desiredFollowZoom = null;
-let totalXp = 0;
 let liveConnected = false;
+
+// Test Suite Boss Fight state (Dark Wizard Bug Boss in SE Arena)
+const bossState = {
+  active: false,
+  hp: 100,
+  failing: false,
+  lastHitAt: 0,
+  anchor: new THREE.Vector3(STATIONS.combat.x, 3.1, STATIONS.combat.z),
+};
+
+// Tab-title Approval Alert flasher
+const BASE_TITLE = document.title;
+let approvalAlertActive = false;
+setInterval(() => {
+  if (!approvalAlertActive) {
+    if (document.title !== BASE_TITLE) document.title = BASE_TITLE;
+    return;
+  }
+  document.title = document.title.startsWith('⚠️') ? '🔔 Tab Back to OpenCode!' : '⚠️ Approval Needed — Varrock';
+}, 900);
+
+function resolveAtmosphere(index) {
+  const entry = ATMOSPHERES[index % ATMOSPHERES.length];
+  if (entry.key !== 'clock') return { preset: entry, label: entry.label };
+  const hr = new Date().getHours();
+  if (hr >= 10 && hr < 16) return { preset: ATMOSPHERES[1], label: `Clock (${hr}:00)` };
+  if ((hr >= 6 && hr < 10) || (hr >= 16 && hr < 19)) return { preset: ATMOSPHERES[0], label: `Clock (${hr}:00)` };
+  return { preset: ATMOSPHERES[2], label: `Clock (${hr}:00)` };
+}
 
 function applyAtmosphere(index) {
   atmoIndex = index % ATMOSPHERES.length;
-  const a = ATMOSPHERES[atmoIndex];
+  const { preset: a, label } = resolveAtmosphere(atmoIndex);
   scene.background.setHex(a.sky);
   scene.fog.color.setHex(a.fog);
   hemi.color.setHex(a.hemiSky);
@@ -139,9 +181,12 @@ function applyAtmosphere(index) {
   sun.position.set(...a.sunPos);
   renderer.toneMappingExposure = a.exposure;
   biome.setAtmosphere(a.key);
-  atmoBtn.textContent = a.label;
+  atmoBtn.textContent = label;
 }
 applyAtmosphere(0);
+setInterval(() => {
+  if (ATMOSPHERES[atmoIndex].key === 'clock') applyAtmosphere(atmoIndex);
+}, 60_000);
 
 function updateFollowButtons() {
   if (followAgentId && characters.has(followAgentId)) {
@@ -166,7 +211,8 @@ function startFollowing(agentId, zoomClose = true) {
   }
   selectedAgentId = agentId;
   followAgentId = agentId;
-  if (zoomClose) desiredFollowZoom = 9.2;
+  // Closer RuneLite third-person follow angle
+  if (zoomClose) desiredFollowZoom = 7.4;
   updateSelectionVisuals();
   renderAgentList();
   updateFollowButtons();
@@ -194,9 +240,62 @@ function addChatLine(html) {
   chatLines.scrollTop = chatLines.scrollHeight;
 }
 
+function renderSkillsTab() {
+  if (!skillsGridEl) return;
+  const snap = skills.getSkillSnapshot();
+  totalXpValue.textContent = skills.getTotalXp().toLocaleString();
+  if (totalLevelBadge) totalLevelBadge.textContent = `Total: ${skills.getTotalLevel()}`;
+  skillsGridEl.innerHTML = snap
+    .map(
+      (s) => `
+      <div class="skill-cell" title="${s.desc} (${s.xp.toLocaleString()} XP)">
+        <div class="skill-cell-top">
+          <span>${s.icon}</span>
+          <span class="skill-cell-lvl">${s.level}/99</span>
+        </div>
+        <div class="skill-cell-name">${s.id}</div>
+        <div class="skill-bar"><div class="skill-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+      </div>`
+    )
+    .join('');
+}
+
+function renderQuestTab() {
+  if (!questStepsEl) return;
+  if (questLoopsEl) questLoopsEl.textContent = String(skills.completedLoops);
+  const iconFor = { done: '✓', active: '▶', failed: '✕', pending: '○' };
+  questStepsEl.innerHTML = skills.questSteps
+    .map(
+      (q) => `<li class="quest-step ${q.state}">${iconFor[q.state] || '○'} <b>${q.role}:</b> ${q.label}</li>`
+    )
+    .join('');
+}
+
+function triggerApprovalNotification(agentName, tool) {
+  approvalAlertActive = true;
+  sfx.playApprovalAlert();
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+    try {
+      new Notification(`OpenCode Approval Needed (${agentName})`, {
+        body: `Tab back to approve ${tool || 'action'} in OpenCode.`,
+      });
+    } catch {
+      // ignore notification errors
+    }
+  }
+}
+
+function syncApprovalAlertFlag() {
+  const anyWaiting = Array.from(characters.values()).some((c) => c.state.status === 'permission');
+  approvalAlertActive = anyWaiting;
+}
+
 function handleActionPulse(character, anim) {
   const st = STATIONS[character.state.station];
   if (!st) return;
+
+  const ok = character.state.ok !== false;
+  sfx.playAction(anim, ok);
 
   if (anim === 'smith') {
     effects.spawnBurst(new THREE.Vector3(st.x + 0.55, 1.15, st.z + 0.15), 0xffb326, 8, 2.8);
@@ -204,20 +303,50 @@ function handleActionPulse(character, anim) {
     effects.spawnBurst(new THREE.Vector3(st.x, 0.95, st.z), 0x38bdf8, 6, 2.2);
   } else if (anim === 'chop') {
     effects.spawnBurst(new THREE.Vector3(character.lookTarget.x, 1.05, character.lookTarget.z), 0xd4a373, 6, 2.3);
+    const res = skills.addXp('Woodcutting', 6);
+    renderSkillsTab();
+    if (res.leveledUp) {
+      effects.spawnFireworks(character.pos);
+      effects.showLevelUpBanner(character.agent.name, 'Woodcutting', res.level);
+      sfx.playLevelUp();
+    }
   } else if (anim === 'cast') {
     effects.spawnBurst(new THREE.Vector3(st.x, 2.55, st.z), 0xc084fc, 5, 1.7);
   } else if (anim === 'attack') {
     biome.triggerDummyHit();
-    const ok = character.state.ok !== false;
-    const hitVal = ok ? Math.floor(8 + Math.random() * 14) : 0;
-    effects.spawnHitsplat(
-      new THREE.Vector3(st.x, 1.9, st.z),
-      camera,
-      viewport,
-      ok ? hitVal : 'FAIL',
-      ok ? 'red' : 'blue'
-    );
-    effects.spawnBurst(new THREE.Vector3(st.x, 1.3, st.z), ok ? 0xfacc15 : 0xef4444, 6, 2.4);
+    bossState.active = true;
+    bossState.failing = !ok;
+    bossState.lastHitAt = performance.now();
+
+    if (ok) {
+      const hitVal = Math.floor(14 + Math.random() * 18);
+      bossState.hp = Math.max(0, bossState.hp - hitVal);
+      effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, hitVal, 'red');
+      effects.spawnBurst(new THREE.Vector3(st.x, 1.4, st.z), 0xfacc15, 7, 2.6);
+      if (bossState.hp <= 0) {
+        // Boss defeated — golden OSRS Loot Beam!
+        biome.setBossState(false, false, true);
+        bossState.active = false;
+        bossState.hp = 100;
+        effects.spawnFireworks(new THREE.Vector3(st.x, 0.5, st.z));
+        sfx.playLevelUp();
+        addChatLine(`<span class="chat-agent">${character.agent.name}</span> <span class="chat-xp">slayed the Bug Boss! Golden loot beam dropped!</span>`);
+      } else {
+        biome.setBossState(true, false, false);
+      }
+    } else {
+      // Failing test run — Dark Wizard Boss hits back!
+      biome.setBossState(true, true, false);
+      effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, '0', 'blue');
+      effects.spawnHitsplat(
+        new THREE.Vector3(character.pos.x, 2.1, character.pos.z),
+        camera,
+        viewport,
+        Math.floor(9 + Math.random() * 12),
+        'red'
+      );
+      effects.spawnBurst(new THREE.Vector3(character.pos.x, 1.3, character.pos.z), 0xc026d3, 8, 2.5);
+    }
   }
 }
 
@@ -249,6 +378,8 @@ function setRoster(agents) {
   }
   updateSelectionVisuals();
   renderAgentList();
+  renderSkillsTab();
+  renderQuestTab();
   updateOrbs();
   updateFollowButtons();
 }
@@ -267,21 +398,41 @@ function applyAgentEvent(evt) {
 
   const ch = characters.get(agentId);
   const status = evt.type === 'session.idle' ? 'idle' : evt.status || 'busy';
-  const activity = mapToolToActivity(evt.tool, status);
+  const activity =
+    evt.tool === 'sleep'
+      ? { station: 'home', anim: 'sleep', skill: 'Construction', xp: 10, label: 'Sleeping at Home', chat: 'Heading home to nap...' }
+      : mapToolToActivity(evt.tool, status);
 
-  if (evt.type === 'tool.after' || (status !== 'idle' && activity.xp > 0)) {
+  // Flying Messenger Owl handoff whenever a different hero takes over an active task!
+  if (status !== 'idle' && lastActiveAgentId && lastActiveAgentId !== agentId && characters.has(lastActiveAgentId)) {
+    const prevHero = characters.get(lastActiveAgentId);
+    const st = STATIONS[activity.station];
+    const accentHex = st ? parseInt(st.color.replace('#', ''), 16) : 0xfef08a;
+    effects.spawnHandoffOwl(prevHero.pos, ch.pos, accentHex);
+    sfx.playHandoff();
+    addChatLine(
+      `<span class="chat-agent">${prevHero.agent.name}</span> dispatched a messenger owl → <span class="chat-agent">${ch.agent.name}</span>`
+    );
+  }
+  if (status !== 'idle') lastActiveAgentId = agentId;
+
+  if (evt.type === 'tool.after' || (status !== 'idle' && activity.xp > 0) || evt.tool === 'sleep') {
     const gained = evt.xp || activity.xp;
     if (gained > 0) {
-      totalXp += gained;
-      totalXpValue.textContent = totalXp.toLocaleString();
-      const leveledUp = ch.addXp(gained);
+      const heroLeveled = ch.addXp(gained);
+      const skillRes = skills.addXp(activity.skill, gained);
       const st = STATIONS[activity.station];
       effects.spawnXpDrop(activity.skill, gained, st?.color || '#f97316');
-      if (leveledUp) {
-        ch.state.chat = `Congratulations! Level ${ch.agent.level}!`;
-        ch.state.chatUntil = performance.now() + 4200;
+      renderSkillsTab();
+      if (skillRes.leveledUp || heroLeveled) {
+        const displayLvl = skillRes.leveledUp ? skillRes.level : ch.agent.level;
+        ch.state.chat = `Level ${displayLvl} ${activity.skill}!`;
+        ch.state.chatUntil = performance.now() + 4500;
+        effects.spawnFireworks(ch.pos);
+        effects.showLevelUpBanner(ch.agent.name, activity.skill, displayLvl);
+        sfx.playLevelUp();
         addChatLine(
-          `<span class="chat-agent">${ch.agent.name}</span> <span class="chat-xp">advanced to level ${ch.agent.level}!</span>`
+          `<span class="chat-agent">${ch.agent.name}</span> <span class="chat-xp">leveled up ${activity.skill} to ${displayLvl}!</span>`
         );
       }
     }
@@ -289,12 +440,33 @@ function applyAgentEvent(evt) {
 
   ch.setActivity(activity, { status, tool: evt.tool, ok: evt.ok });
 
+  // Update Boss Fight when starting a bash/test activity
+  if (activity.station === 'combat') {
+    bossState.active = true;
+    bossState.failing = evt.ok === false;
+    bossState.lastHitAt = performance.now();
+    if (bossState.hp <= 0) bossState.hp = 100;
+    biome.setBossState(true, bossState.failing, false);
+  }
+
+  // Update SWE Loop Quest Tracker
+  if (status !== 'idle') {
+    const loopDone = skills.updateQuestFromActivity(activity.station, evt.ok);
+    renderQuestTab();
+    if (loopDone) {
+      effects.spawnFireworks(ch.pos);
+      sfx.playLevelUp();
+      addChatLine(`<span class="chat-xp">Quest Loop Complete! Total loops shipped: ${skills.completedLoops}</span>`);
+    }
+  }
+
   // Auto-Follow smoothly glides camera to whichever agent just became active!
   if (autoFollowActive && status !== 'idle') {
     startFollowing(agentId, followAgentId === null);
   }
 
   if (status === 'permission') {
+    triggerApprovalNotification(ch.agent.name, evt.tool);
     addChatLine(
       `<span class="chat-agent">${ch.agent.name}</span> <span class="chat-warn">is waiting for permission (${evt.tool || 'action'})</span>`
     );
@@ -303,10 +475,11 @@ function applyAgentEvent(evt) {
   } else {
     const toolLabel = evt.tool ? ` via <b>${evt.tool}</b>` : '';
     addChatLine(
-      `<span class="chat-agent">${ch.agent.name}</span> started ${activity.skill}${toolLabel}.`
+      `<span class="chat-agent">${ch.agent.name}</span> started ${activity.skill}${toolLabel}${evt.ok === false ? ' <span class="chat-warn">(FAILED)</span>' : ''}.`
     );
   }
 
+  syncApprovalAlertFlag();
   renderAgentList();
   updateOrbs();
 }
@@ -534,17 +707,42 @@ autoFollowBtn.addEventListener('click', () => {
   );
 });
 
-let snowOn = false;
-function toggleSnow() {
-  snowOn = !snowOn;
-  biome.setSnow(snowOn);
-  snowBtn.textContent = snowOn ? 'Snow: On' : 'Snow: Off';
-  snowBtn.classList.toggle('active', snowOn);
+const WEATHER_MODES = [
+  { key: 'clear', label: 'Weather: Clear' },
+  { key: 'snow', label: 'Weather: Snow' },
+  { key: 'rain', label: 'Weather: Rain' },
+];
+let weatherIdx = 0;
+function cycleWeather() {
+  weatherIdx = (weatherIdx + 1) % WEATHER_MODES.length;
+  const w = WEATHER_MODES[weatherIdx];
+  biome.setWeather(w.key);
+  weatherBtn.textContent = w.label;
+  weatherBtn.classList.toggle('active', w.key !== 'clear');
 }
-snowBtn.addEventListener('click', toggleSnow);
+weatherBtn.addEventListener('click', cycleWeather);
+
+function toggleSound() {
+  const on = sfx.toggle();
+  soundBtn.textContent = on ? 'Sound: On' : 'Sound: Off';
+  soundBtn.classList.toggle('active', on);
+  if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+}
+soundBtn.addEventListener('click', toggleSound);
 atmoBtn.addEventListener('click', () => applyAtmosphere(atmoIndex + 1));
 
-// Keyboard shortcuts for quick Alt-Tab monitoring: 1-4 follow agent, Tab cycle, F toggle follow, A auto-follow, W snow, Space lighting, Esc overview
+// OSRS Panel Tab Switching (Agents / Skills / Quest)
+document.querySelectorAll('.osrs-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.tab;
+    document.querySelectorAll('.osrs-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+  });
+});
+
+// Keyboard shortcuts: 1-4 follow agent, Tab cycle, F follow, A auto-follow, W weather, M sound, Space lighting, Esc overview
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const ids = Array.from(characters.keys());
@@ -561,7 +759,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key.toLowerCase() === 'a') {
     autoFollowBtn.click();
   } else if (e.key.toLowerCase() === 'w') {
-    toggleSnow();
+    cycleWeather();
+  } else if (e.key.toLowerCase() === 'm') {
+    toggleSound();
   } else if (e.key === 'Escape') {
     resetOverview();
   } else if (e.key === ' ') {
@@ -602,6 +802,10 @@ document.querySelectorAll('[data-sim-action]').forEach((btn) => {
     const targetId = selectedAgentId || Array.from(characters.keys())[0] || 'build';
     if (action === 'idle') {
       applyAgentEvent({ type: 'session.idle', agentId: targetId, status: 'idle' });
+    } else if (action === 'sleep') {
+      applyAgentEvent({ type: 'agent.activity', agentId: targetId, status: 'idle', tool: 'sleep' });
+    } else if (action === 'fail') {
+      applyAgentEvent({ type: 'agent.activity', agentId: targetId, status: 'busy', tool: 'bash', ok: false });
     } else if (action === 'thinking') {
       applyAgentEvent({ type: 'agent.activity', agentId: targetId, status: 'thinking', tool: '' });
     } else if (action === 'permission') {
@@ -626,6 +830,9 @@ async function connectLiveBridge() {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (!res.ok) throw new Error('Bridge unavailable');
     const snapshot = await res.json();
+    skills.syncFromBridge().then((changed) => {
+      if (changed) renderSkillsTab();
+    });
     if (Array.isArray(snapshot.agents) && snapshot.agents.length > 0) {
       liveConnected = true;
       simulator.setEnabled(false);
@@ -693,10 +900,14 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
-  // Smooth Follow-Cam (moves target + camera together so user can still orbit freely around hero!)
+  // Smooth RuneLite Follow-Cam (moves target + camera together; supports sleeping cottages!)
   if (followAgentId && characters.has(followAgentId)) {
     const ch = characters.get(followAgentId);
-    desiredTarget.set(ch.pos.x, 1.35, ch.pos.z);
+    if (ch.isSleepingInside && ch.homeRoofAnchor) {
+      desiredTarget.set(ch.homeRoofAnchor.x, 2.6, ch.homeRoofAnchor.z);
+    } else {
+      desiredTarget.set(ch.pos.x, 1.35, ch.pos.z);
+    }
     prevTarget.copy(controls.target);
     controls.target.lerp(desiredTarget, Math.min(1, dt * 5.0));
     targetDelta.subVectors(controls.target, prevTarget);
@@ -709,18 +920,34 @@ function animate() {
       camOffset.setLength(nextDist);
       camera.position.copy(controls.target).add(camOffset);
       if (Math.abs(curDist - desiredFollowZoom) < 0.25) {
-        desiredFollowZoom = null; // Hand zoom back to user once eased in
+        desiredFollowZoom = null;
       }
     }
   }
 
-  controls.update();
-  biome.update(elapsed, dt);
+  // Sync sleeping cottage chimney smoke + auto-dismiss boss when no agent is fighting
+  const sleepingSlots = new Set();
+  let anyoneFighting = false;
   for (const ch of characters.values()) {
     ch.update(elapsed, dt);
+    if (ch.isSleepingInside) sleepingSlots.add(ch.slotIndex % 4);
+    if (ch.state.anim === 'attack' && ch.state.status !== 'idle') anyoneFighting = true;
   }
+  biome.setSleepingCottages(sleepingSlots);
+  if (bossState.active && !anyoneFighting && performance.now() - bossState.lastHitAt > 4000) {
+    bossState.active = false;
+    biome.setBossState(false, false, false);
+  }
+
+  controls.update();
+  biome.update(elapsed, dt);
   effects.update(dt);
-  effects.syncOverlays(Array.from(characters.values()), camera, viewport);
+  effects.syncOverlays(Array.from(characters.values()), camera, viewport, {
+    active: bossState.active,
+    hpPct: bossState.hp,
+    failing: bossState.failing,
+    anchor: bossState.anchor,
+  });
   drawMinimap();
 
   renderer.render(scene, camera);
