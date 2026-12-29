@@ -314,28 +314,30 @@ function handleActionPulse(character, anim) {
     effects.spawnBurst(new THREE.Vector3(st.x, 2.55, st.z), 0xc084fc, 5, 1.7);
   } else if (anim === 'attack') {
     biome.triggerDummyHit();
-    bossState.active = true;
-    bossState.failing = !ok;
     bossState.lastHitAt = performance.now();
 
     if (ok) {
       const hitVal = Math.floor(14 + Math.random() * 18);
-      bossState.hp = Math.max(0, bossState.hp - hitVal);
       effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, hitVal, 'red');
       effects.spawnBurst(new THREE.Vector3(st.x, 1.4, st.z), 0xfacc15, 7, 2.6);
-      if (bossState.hp <= 0) {
-        // Boss defeated — golden OSRS Loot Beam!
-        biome.setBossState(false, false, true);
-        bossState.active = false;
-        bossState.hp = 100;
-        effects.spawnFireworks(new THREE.Vector3(st.x, 0.5, st.z));
-        sfx.playLevelUp();
-        addChatLine(`<span class="chat-agent">${character.agent.name}</span> <span class="chat-xp">slayed the Bug Boss! Golden loot beam dropped!</span>`);
-      } else {
-        biome.setBossState(true, false, false);
+      if (bossState.active) {
+        bossState.hp = Math.max(0, bossState.hp - hitVal);
+        if (bossState.hp <= 0) {
+          // Boss defeated — golden OSRS Loot Beam!
+          biome.setBossState(false, false, true);
+          bossState.active = false;
+          bossState.hp = 100;
+          effects.spawnFireworks(new THREE.Vector3(st.x, 0.5, st.z));
+          sfx.playLevelUp();
+          addChatLine(`<span class="chat-agent">${character.agent.name}</span> <span class="chat-xp">slayed the Bug Boss! Golden loot beam dropped!</span>`);
+        } else {
+          biome.setBossState(true, false, false);
+        }
       }
     } else {
       // Failing test run — Dark Wizard Boss hits back!
+      bossState.active = true;
+      bossState.failing = true;
       biome.setBossState(true, true, false);
       effects.spawnHitsplat(new THREE.Vector3(st.x, 2.0, st.z), camera, viewport, '0', 'blue');
       effects.spawnHitsplat(
