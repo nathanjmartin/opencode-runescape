@@ -1436,6 +1436,7 @@ export function buildBiome(scene) {
   contextDesk.position.set(CTX_X, 0, CTX_Z);
 
   // Sturdy oak scribe table
+  const darkWoodMat = flatMat(0x4a2f1a, { roughness: 0.9 });
   const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.15), timberMat);
   deskTop.position.y = 0.72;
   deskTop.castShadow = true;
@@ -1924,26 +1925,27 @@ export function buildBiome(scene) {
     }
 
     // 6. Central Bonfire magical fire colors
-    emberBed.material.color.setHex(city.fireOuter);
-    emberBed.material.emissive.setHex(city.fireOuter);
+    if (emberBed.material?.color) emberBed.material.color.setHex(city.fireOuter);
+    if (emberBed.material?.emissive) emberBed.material.emissive.setHex(city.fireOuter);
     if (animated.bonfireLight) animated.bonfireLight.color.setHex(city.fireLight);
     animated.bonfireFlames.forEach((bf, i) => {
       const colHex = i === 1 ? city.fireCore : i % 2 === 0 ? city.fireOuter : city.fireMid;
-      bf.mesh.material.color.setHex(colHex);
-      bf.mesh.material.emissive.setHex(colHex);
+      if (bf.mesh.material?.color) bf.mesh.material.color.setHex(colHex);
+      if (bf.mesh.material?.emissive) bf.mesh.material.emissive.setHex(colHex);
     });
     animated.bonfireEmbers.forEach((be, i) => {
       const colHex = i % 3 === 0 ? city.fireCore : city.fireOuter;
-      be.mesh.material.color.setHex(colHex);
-      be.mesh.material.emissive.setHex(colHex);
+      if (be.mesh.material?.color) be.mesh.material.color.setHex(colHex);
+      if (be.mesh.material?.emissive) be.mesh.material.emissive.setHex(colHex);
     });
 
     // 7. Altar arcane crystal & beam accent
     if (animated.altarCrystal) {
-      animated.altarCrystal.material.color.setHex(city.altar);
-      animated.altarCrystal.material.emissive.setHex(city.altar);
+      if (animated.altarCrystal.material?.color) animated.altarCrystal.material.color.setHex(city.altar);
+      if (animated.altarCrystal.material?.emissive) animated.altarCrystal.material.emissive.setHex(city.altar);
     }
-    if (animated.altarBeam) animated.altarBeam.material.color.setHex(city.altar);
+    if (animated.altarBeam?.material?.color) animated.altarBeam.material.color.setHex(city.altar);
+    if (animated.altarBeam?.material?.emissive) animated.altarBeam.material.emissive.setHex(city.altar);
     if (animated.altarLight) animated.altarLight.color.setHex(city.altar);
 
     // 8. Tree foliage tint (or restore authentic 6-species Varrock palette)

@@ -85,9 +85,11 @@ body,
   position: fixed;
   top: 12px;
   left: 12px;
+  max-width: calc(100vw - 235px);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   z-index: 20;
 }
 
