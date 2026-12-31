@@ -43,18 +43,52 @@ const atmoBtn = document.getElementById('atmo-btn');
 const weatherBtn = document.getElementById('weather-btn');
 const soundBtn = document.getElementById('sound-btn');
 const musicBtn = document.getElementById('music-btn');
+const qualityBtn = document.getElementById('quality-btn');
 const autoSimToggle = document.getElementById('auto-sim-toggle');
 const contextMenu = document.getElementById('context-menu');
 const compassBtn = document.getElementById('compass-btn');
 const minimapCanvas = document.getElementById('minimap-canvas');
 const minimapCtx = minimapCanvas.getContext('2d');
 
+// --- Graphics Quality Preference & Software WebGL Detection ---
+const QUALITY_STORAGE_KEY = 'gielinorcode_quality';
+let savedQuality = null;
+try {
+  const stored = localStorage.getItem(QUALITY_STORAGE_KEY);
+  if (stored === 'hd' || stored === 'fast') savedQuality = stored;
+} catch {
+  // ignore private browsing storage restrictions
+}
+
 // --- Three.js Renderer, Scene & RuneLite 117 HD Lighting ---
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: savedQuality !== 'fast',
+  powerPreference: 'high-performance',
+});
+
+let glRendererName = '';
+let isSoftwareWebGL = false;
+try {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  glRendererName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
+  isSoftwareWebGL = /llvmpipe|softpipe|swiftshader|mesa.*software|virtualbox|microsoft basic|basic render|subzero/i.test(glRendererName);
+} catch {
+  // ignore WebGL info query errors
+}
+
+let qualityMode = savedQuality || (isSoftwareWebGL ? 'fast' : 'hd');
+let userForcedQuality = Boolean(savedQuality);
+
+renderer.setPixelRatio(
+  qualityMode === 'fast'
+    ? Math.min(window.devicePixelRatio || 1, 0.85)
+    : Math.min(window.devicePixelRatio || 1, 1.25)
+);
 renderer.setSize(viewport.clientWidth, viewport.clientHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = qualityMode !== 'fast';
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
@@ -127,19 +161,20 @@ scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(0xffcc88, 2.15);
 sun.position.set(18, 17, 14);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = qualityMode !== 'fast';
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 68;
 sun.shadow.camera.left = -22;
 sun.shadow.camera.right = 22;
 sun.shadow.camera.top = 22;
 sun.shadow.camera.bottom = -22;
-sun.shadow.bias = -0.0007;
+sun.shadow.bias = -0.0008;
 scene.add(sun);
 
 // --- World, Effects, Skills, SFX & Roster State ---
 const biome = buildBiome(scene);
+biome.setQuality(qualityMode);
 const effects = new EffectsManager(scene, overlayLayer, xpDropLayer);
 const skills = new SkillTracker();
 const sfx = new SoundEngine();
@@ -994,8 +1029,12 @@ function drawMinimap() {
   }
 
   const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-  compassBtn.style.transform = `rotate(${-az}rad)`;
+  if (Math.abs(az - lastCompassAz) > 0.005) {
+    compassBtn.style.transform = `rotate(${-az}rad)`;
+    lastCompassAz = az;
+  }
 }
+let lastCompassAz = NaN;
 
 compassBtn.addEventListener('click', resetOverview);
 
@@ -1034,6 +1073,65 @@ function cycleWeather() {
   weatherBtn.classList.toggle('active', w.key !== 'clear');
 }
 weatherBtn.addEventListener('click', cycleWeather);
+
+function syncQualityButton() {
+  if (!qualityBtn) return;
+  const fast = qualityMode === 'fast';
+  qualityBtn.textContent = fast ? 'Quality: Fast' : 'Quality: HD';
+  qualityBtn.classList.toggle('active', fast);
+}
+
+function applyQuality(mode, opts = {}) {
+  const next = mode === 'fast' ? 'fast' : 'hd';
+  const changed = next !== qualityMode;
+  qualityMode = next;
+  const fast = next === 'fast';
+
+  renderer.setPixelRatio(
+    fast
+      ? Math.min(window.devicePixelRatio || 1, 0.85)
+      : Math.min(window.devicePixelRatio || 1, 1.25)
+  );
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+  renderer.shadowMap.enabled = !fast;
+  sun.castShadow = !fast;
+  renderer.shadowMap.needsUpdate = true;
+  biome.setQuality(next);
+
+  if (changed) {
+    // Recompile scene shaders so shadow sampling is genuinely stripped in Fast mode
+    scene.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && m.isMaterial) m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  if (opts.persist) {
+    userForcedQuality = true;
+    try {
+      localStorage.setItem(QUALITY_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  syncQualityButton();
+}
+
+function toggleQuality() {
+  const next = qualityMode === 'fast' ? 'hd' : 'fast';
+  applyQuality(next, { persist: true });
+  addChatLine(
+    next === 'fast'
+      ? '<b>Fast Mode enabled:</b> shadows disabled &amp; 30 FPS cap for smooth performance.'
+      : '<b>HD Mode enabled:</b> real-time shadows &amp; 60 FPS rendering.'
+  );
+}
+if (qualityBtn) qualityBtn.addEventListener('click', toggleQuality);
+syncQualityButton();
 
 function toggleSound() {
   const on = sfx.toggle();
@@ -1100,7 +1198,7 @@ document.querySelectorAll('.osrs-tab').forEach((tab) => {
   });
 });
 
-// Keyboard shortcuts: 1-4 follow agent, Tab cycle, C city, F follow, A auto-follow, W weather, M SFX, B Music, Space lighting, Esc overview
+// Keyboard shortcuts: 1-4 follow agent, Tab cycle, C city, F follow, A auto-follow, W weather, Q quality, M SFX, B Music, Space lighting, Esc overview
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const ids = Array.from(characters.keys());
@@ -1120,6 +1218,8 @@ window.addEventListener('keydown', (e) => {
     autoFollowBtn.click();
   } else if (e.key.toLowerCase() === 'w') {
     cycleWeather();
+  } else if (e.key.toLowerCase() === 'q') {
+    toggleQuality();
   } else if (e.key.toLowerCase() === 'm') {
     toggleSound();
   } else if (e.key.toLowerCase() === 'b') {
@@ -1265,6 +1365,11 @@ async function connectLiveBridge() {
 }
 
 loadPreset('squad');
+if (isSoftwareWebGL && qualityMode === 'fast') {
+  addChatLine(
+    '<b>Fast Mode auto-enabled:</b> software WebGL detected (press <b>Q</b> or click Quality to toggle HD).'
+  );
+}
 connectLiveBridge();
 
 // --- Resize & Render Loop ---
@@ -1281,10 +1386,48 @@ const desiredTarget = new THREE.Vector3();
 const prevTarget = new THREE.Vector3();
 const targetDelta = new THREE.Vector3();
 const camOffset = new THREE.Vector3();
+const sleepingSlots = new Set();
+const bossOverlayInfo = { active: false, hpPct: 100, failing: false, anchor: bossState.anchor, label: '', color: '' };
+const ctxOverlayInfo = { pct: 12, anchor: null };
 
-function animate() {
+let lastRenderAt = 0;
+let lastMinimapAt = 0;
+let avgFrameMs = 16.7;
+let perfFrames = 0;
+let autoDowngraded = false;
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    clock.getDelta();
+    lastRenderAt = performance.now();
+  }
+});
+
+function animate(nowMs = performance.now()) {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  // Zero GPU/CPU draw while tabbed back to OpenCode or another workspace!
+  if (document.hidden) return;
+
+  // Cap Fast Mode to ~30 FPS so laptops & software WebGL stay cool and responsive
+  if (qualityMode === 'fast' && nowMs - lastRenderAt < 31) return;
+
+  const frameMs = lastRenderAt > 0 ? nowMs - lastRenderAt : 16.7;
+  lastRenderAt = nowMs;
+
+  // Auto-downgrade from HD to Fast if sustained low FPS (<19 FPS) is detected
+  if (qualityMode === 'hd' && !userForcedQuality && !autoDowngraded && frameMs < 500) {
+    avgFrameMs = avgFrameMs * 0.92 + frameMs * 0.08;
+    perfFrames++;
+    if (perfFrames >= 45 && avgFrameMs > 52) {
+      autoDowngraded = true;
+      applyQuality('fast', { persist: false });
+      addChatLine(
+        '<b>Fast Mode auto-enabled</b> for smoother FPS (click <b>Quality</b> or press <b>Q</b> to switch back).'
+      );
+    }
+  }
+
+  const dt = Math.min(clock.getDelta(), 0.065);
   const elapsed = clock.elapsedTime;
 
   // Smooth RuneLite Follow-Cam (moves target + camera together; supports sleeping cottages!)
@@ -1313,15 +1456,17 @@ function animate() {
   }
 
   // Sync sleeping cottage chimney smoke + auto-dismiss boss when no agent is fighting
-  const sleepingSlots = new Set();
+  sleepingSlots.clear();
   let anyoneFighting = false;
+  const charList = [];
   for (const ch of characters.values()) {
     ch.update(elapsed, dt);
+    charList.push(ch);
     if (ch.isSleepingInside) sleepingSlots.add(ch.slotIndex % 4);
     if (ch.state.anim === 'attack' && ch.state.status !== 'idle') anyoneFighting = true;
   }
   biome.setSleepingCottages(sleepingSlots);
-  if (bossState.active && !anyoneFighting && performance.now() - bossState.lastHitAt > 4000) {
+  if (bossState.active && !anyoneFighting && nowMs - bossState.lastHitAt > 4000) {
     bossState.active = false;
     biome.setBossState(false, false, false);
   }
@@ -1329,24 +1474,23 @@ function animate() {
   controls.update();
   biome.update(elapsed, dt);
   effects.update(dt);
-  effects.syncOverlays(
-    Array.from(characters.values()),
-    camera,
-    viewport,
-    {
-      active: bossState.active,
-      hpPct: bossState.hp,
-      failing: bossState.failing,
-      anchor: bossState.anchor,
-      label: `${bossState.boss.name} (lvl-${bossState.boss.level})`,
-      color: bossState.boss.color,
-    },
-    {
-      pct: contextPct,
-      anchor: biome.getContextAnchor(),
-    }
-  );
-  drawMinimap();
+
+  bossOverlayInfo.active = bossState.active;
+  bossOverlayInfo.hpPct = bossState.hp;
+  bossOverlayInfo.failing = bossState.failing;
+  bossOverlayInfo.anchor = bossState.anchor;
+  bossOverlayInfo.label = `${bossState.boss.name} (lvl-${bossState.boss.level})`;
+  bossOverlayInfo.color = bossState.boss.color;
+  ctxOverlayInfo.pct = contextPct;
+  ctxOverlayInfo.anchor = biome.getContextAnchor();
+
+  effects.syncOverlays(charList, camera, viewport, bossOverlayInfo, ctxOverlayInfo);
+
+  // Throttle 2D minimap canvas redraws to ~10 FPS
+  if (nowMs - lastMinimapAt >= 100) {
+    lastMinimapAt = nowMs;
+    drawMinimap();
+  }
 
   renderer.render(scene, camera);
 }

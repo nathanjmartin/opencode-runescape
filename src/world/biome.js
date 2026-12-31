@@ -3,25 +3,31 @@ import { STATIONS, OSRS_CITIES, CITY_LAYOUTS, applyCityLayout } from '../state/m
 import { createWorldTextures } from './textures.js';
 
 function flatMat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({
+  const base = {
     color,
     flatShading: opts.flatShading ?? true,
-    roughness: opts.roughness ?? 0.84,
-    metalness: opts.metalness ?? 0.06,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
     map: opts.map ?? null,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
     side: opts.side ?? THREE.FrontSide,
-  });
+  };
+  if ((opts.metalness ?? 0) > 0.45) {
+    return new THREE.MeshPhongMaterial({
+      ...base,
+      specular: 0x667788,
+      shininess: Math.round(25 + (1 - (opts.roughness ?? 0.35)) * 45),
+    });
+  }
+  return new THREE.MeshLambertMaterial(base);
 }
 
 function tagInteractive(obj, meta) {
   obj.traverse((child) => {
     if (child.isMesh) {
-      child.castShadow = meta.castShadow ?? true;
-      child.receiveShadow = meta.receiveShadow ?? true;
+      if (meta.castShadow !== undefined) child.castShadow = meta.castShadow;
+      if (meta.receiveShadow !== undefined) child.receiveShadow = meta.receiveShadow;
       child.userData.interact = meta;
     }
   });
@@ -176,7 +182,7 @@ export function buildBiome(scene) {
   };
 
   // --- 1. Varrock Cobblestone Plaza + City Park Lawns ---
-  const terrainGeo = new THREE.PlaneGeometry(46, 46, 60, 60);
+  const terrainGeo = new THREE.PlaneGeometry(46, 46, 40, 40);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = [];
@@ -229,12 +235,10 @@ export function buildBiome(scene) {
 
   const terrain = new THREE.Mesh(
     terrainGeo,
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       vertexColors: true,
       map: tex.grassDetail,
       flatShading: true,
-      roughness: 0.92,
-      metalness: 0.03,
     })
   );
   terrain.receiveShadow = true;
@@ -260,17 +264,13 @@ export function buildBiome(scene) {
     );
     globe.position.y = 3.1;
     lamp.add(globe);
-    const halo = createGlowSprite(0xffb74d, 2.1, 0.72);
+    const halo = createGlowSprite(0xffb74d, 2.3, 0.78);
     halo.position.y = 3.1;
     lamp.add(halo);
     animated.glowSprites.push(halo);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 6), flatMat(0x26292e, { metalness: 0.6 }));
     cap.position.y = 3.38;
     lamp.add(cap);
-    const light = new THREE.PointLight(0xffb74d, 1.5, 9);
-    light.position.y = 3.05;
-    lamp.add(light);
-    animated.torchLights.push(light);
     biomeGroup.add(lamp);
   }
 
@@ -342,7 +342,6 @@ export function buildBiome(scene) {
     for (const bx of [5.8, 9.6, 12.6]) {
       const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.62, 3.8, 0.55), darkStoneMat);
       buttress.position.set(side * bx, 1.9, 0.92);
-      buttress.castShadow = true;
       palace.add(buttress);
     }
     for (const sx of [7.6, 11.1]) {
@@ -354,7 +353,6 @@ export function buildBiome(scene) {
     for (let m = 0; m < 6; m++) {
       const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.78, 1.85), darkStoneMat);
       merlon.position.set(side * (4.3 + m * 1.65), 4.42, 0);
-      merlon.castShadow = true;
       palace.add(merlon);
     }
 
@@ -401,15 +399,10 @@ export function buildBiome(scene) {
     tFlame.position.set(side * 2.15, 3.15, 1.55);
     palace.add(tFlame);
     animated.flames.push(tFlame);
-    const tHalo = createGlowSprite(0xff9830, 2.3, 0.75);
+    const tHalo = createGlowSprite(0xff9830, 2.5, 0.8);
     tHalo.position.set(side * 2.15, 3.2, 1.65);
     palace.add(tHalo);
     animated.glowSprites.push(tHalo);
-
-    const tLight = new THREE.PointLight(0xff8c2b, 1.9, 9);
-    tLight.position.set(side * 2.15, 3.2, 1.85);
-    palace.add(tLight);
-    animated.torchLights.push(tLight);
   }
   biomeGroup.add(palace);
 
@@ -433,7 +426,6 @@ export function buildBiome(scene) {
     rock.position.set(Math.cos(a) * r, 0.34, Math.sin(a) * r);
     rock.scale.set(1.1, 0.72, 1.0);
     rock.rotation.set(i * 0.4, a, i * 0.2);
-    rock.castShadow = true;
     rock.receiveShadow = true;
     bonfire.add(rock);
   }
@@ -459,7 +451,6 @@ export function buildBiome(scene) {
     log.position.set(Math.cos(a + Math.PI / 2) * 0.14, 0.46 + (i % 2) * 0.14, Math.sin(a + Math.PI / 2) * 0.14);
     log.rotation.z = Math.PI / 2;
     log.rotation.y = a;
-    log.castShadow = true;
     bonfire.add(log);
   }
   for (let i = 0; i < 8; i++) {
@@ -469,7 +460,6 @@ export function buildBiome(scene) {
     teepee.rotation.order = 'YXZ';
     teepee.rotation.y = -a + Math.PI / 2;
     teepee.rotation.x = 0.54;
-    teepee.castShadow = true;
     bonfire.add(teepee);
   }
 
@@ -536,7 +526,6 @@ export function buildBiome(scene) {
     const bench = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.38, 0.52), timberMat);
     bench.position.set(bx, 0.22, bz);
     bench.rotation.y = ry;
-    bench.castShadow = true;
     bench.receiveShadow = true;
     bonfire.add(bench);
   }
@@ -557,6 +546,7 @@ export function buildBiome(scene) {
 
   const slab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 4.0), darkStoneMat);
   slab.position.set(-0.35, 0.09, -0.35);
+  slab.receiveShadow = true;
   smithy.add(slab);
 
   for (const [px, pz] of [[-2.4, -2.1], [1.7, -2.1], [-2.4, 1.3], [1.7, 1.3]]) {
@@ -569,16 +559,20 @@ export function buildBiome(scene) {
     flatMat(0xffffff, { map: tex.plaster, flatShading: false })
   );
   backWall.position.set(-0.35, 1.4, -2.1);
+  backWall.castShadow = true;
+  backWall.receiveShadow = true;
   smithy.add(backWall);
 
   // Pitched Varrock terracotta roof
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.2, 2.55), roofMat);
   roofL.position.set(-0.35, 3.25, -1.32);
   roofL.rotation.x = -0.45;
+  roofL.castShadow = true;
   smithy.add(roofL);
   const roofR = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.2, 2.55), roofMat);
   roofR.position.set(-0.35, 3.25, 0.62);
   roofR.rotation.x = 0.45;
+  roofR.castShadow = true;
   smithy.add(roofR);
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.26, 0.26), timberMat);
   ridge.position.set(-0.35, 3.82, -0.35);
@@ -587,9 +581,11 @@ export function buildBiome(scene) {
   // Brick Furnace + Tall Chimney with Smoke
   const furnace = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.7, 1.45), stoneMat);
   furnace.position.set(-1.35, 0.95, -1.2);
+  furnace.castShadow = true;
   smithy.add(furnace);
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.5, 0.95), stoneMat);
   chimney.position.set(-1.35, 3.2, -1.4);
+  chimney.castShadow = true;
   smithy.add(chimney);
   const coals = new THREE.Mesh(
     new THREE.BoxGeometry(0.98, 0.56, 0.35),
@@ -598,10 +594,10 @@ export function buildBiome(scene) {
   coals.position.set(-1.35, 0.72, -0.46);
   smithy.add(coals);
 
-  const forgeLight = new THREE.PointLight(0xff6b1a, 3.0, 10);
-  forgeLight.position.set(-1.1, 1.15, 0.15);
-  smithy.add(forgeLight);
-  animated.forgeLight = forgeLight;
+  const forgeHalo = createGlowSprite(0xff7722, 2.8, 0.78);
+  forgeHalo.position.set(-1.35, 0.85, -0.15);
+  smithy.add(forgeHalo);
+  animated.glowSprites.push(forgeHalo);
 
   for (let s = 0; s < 5; s++) {
     const puff = new THREE.Mesh(
@@ -650,6 +646,8 @@ export function buildBiome(scene) {
     boulder.position.set(r.x, r.s * 0.58, r.z);
     boulder.scale.set(1.2, 0.94, 1.05);
     boulder.rotation.set(0.25, r.x * 1.5, 0.12);
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
     mine.add(boulder);
 
     for (let k = 0; k < 4; k++) {
@@ -684,9 +682,10 @@ export function buildBiome(scene) {
   );
   lantern.position.set(-1.05, 1.98, -0.35);
   mine.add(lantern);
-  const mineLight = new THREE.PointLight(0xfacc15, 1.6, 8);
-  mineLight.position.set(-1.05, 1.92, -0.35);
-  mine.add(mineLight);
+  const mineHalo = createGlowSprite(0xfacc15, 2.2, 0.72);
+  mineHalo.position.set(-1.05, 1.98, -0.35);
+  mine.add(mineHalo);
+  animated.glowSprites.push(mineHalo);
 
   tagInteractive(mine, { type: 'station', id: 'mine', name: STATIONS.mine.name });
   biomeGroup.add(mine);
@@ -697,9 +696,11 @@ export function buildBiome(scene) {
 
   const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.95, 0.3, 8), stoneMat);
   dais1.position.y = 0.15;
+  dais1.receiveShadow = true;
   altar.add(dais1);
   const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.3, 8), darkStoneMat);
   dais2.position.y = 0.44;
+  dais2.receiveShadow = true;
   altar.add(dais2);
 
   for (let i = 0; i < 4; i++) {
@@ -707,6 +708,7 @@ export function buildBiome(scene) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.05, 0.46), stoneMat);
     pillar.position.set(Math.cos(a) * 2.1, 1.25, Math.sin(a) * 2.1);
     pillar.rotation.y = a;
+    pillar.castShadow = true;
     altar.add(pillar);
 
     const runeCap = new THREE.Mesh(
@@ -719,6 +721,7 @@ export function buildBiome(scene) {
 
   const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 2.0, 6), flatMat(0x4c5261));
   obelisk.position.y = 1.55;
+  obelisk.castShadow = true;
   altar.add(obelisk);
 
   const crystal = new THREE.Mesh(
@@ -1209,7 +1212,6 @@ export function buildBiome(scene) {
     planter.position.set(px, 0, pz);
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 1.05), stoneMat);
     box.position.y = 0.21;
-    box.castShadow = true;
     planter.add(box);
     const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), flatMat(0x2f6b24));
     bush.position.y = 0.56;
@@ -1249,10 +1251,12 @@ export function buildBiome(scene) {
       // Gnarled olive-brown trunk + long drooping weeping willow vines
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * scale, 0.44 * scale, 2.0 * scale, 7), flatMat(0x5b4a32));
       trunk.position.y = 1.0 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
       const top = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 * scale, 0), flatMat(0x6c8c3e));
       top.position.y = 2.45 * scale;
       top.scale.set(1.2, 0.72, 1.2);
+      top.castShadow = true;
       tree.add(top);
       for (let f = 0; f < 7; f++) {
         const a = (f / 7) * Math.PI * 2;
@@ -1266,7 +1270,9 @@ export function buildBiome(scene) {
       // Classic OSRS fiery orange-crimson autumn Maple
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.38 * scale, 2.1 * scale, 7), flatMat(0x5b3b22));
       trunk.position.y = 1.05 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
+      let first = true;
       for (const [ox, oy, oz, rad, col] of [
         [0, 2.55, 0, 1.42, 0xc2410c],
         [0.72, 2.9, 0.35, 1.0, 0xea580c],
@@ -1274,13 +1280,16 @@ export function buildBiome(scene) {
       ]) {
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col));
         crown.position.set(ox * scale, oy * scale, oz * scale);
+        if (first) { crown.castShadow = true; first = false; }
         tree.add(crown);
       }
     } else if (kind === 'yew') {
       // Iconic thick gnarled Varrock Palace Yew with deep dark-emerald layered canopy
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * scale, 0.58 * scale, 2.3 * scale, 7), flatMat(0x3f2a1d));
       trunk.position.y = 1.15 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
+      let first = true;
       for (const [oy, rad, ht, col] of [
         [2.3, 1.65, 1.55, 0x1b4322],
         [3.2, 1.32, 1.45, 0x225429],
@@ -1288,13 +1297,16 @@ export function buildBiome(scene) {
       ]) {
         const layer = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 7), flatMat(col));
         layer.position.y = oy * scale;
+        if (first) { layer.castShadow = true; first = false; }
         tree.add(layer);
       }
     } else if (kind === 'magic') {
       // Iconic silvery-grey bark + mystical blue-teal foliage + orbiting golden sparkles!
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.48 * scale, 2.4 * scale, 7), flatMat(0x8e959e, { roughness: 0.7 }));
       trunk.position.y = 1.2 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
+      let first = true;
       for (const [ox, oy, oz, rad, col] of [
         [0, 2.85, 0, 1.48, 0x1f6e78],
         [0.7, 3.2, 0.35, 1.02, 0x2a8a94],
@@ -1302,6 +1314,7 @@ export function buildBiome(scene) {
       ]) {
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col, { emissive: 0x0e4d57, emissiveIntensity: 0.3 }));
         crown.position.set(ox * scale, oy * scale, oz * scale);
+        if (first) { crown.castShadow = true; first = false; }
         tree.add(crown);
       }
       for (let sp = 0; sp < 7; sp++) {
@@ -1316,7 +1329,9 @@ export function buildBiome(scene) {
       // Massive towering russet-red Redwood trunk with high dense evergreen crown
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * scale, 0.78 * scale, 4.2 * scale, 8), flatMat(0x7c2d12));
       trunk.position.y = 2.1 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
+      let first = true;
       for (const [oy, rad, ht, col] of [
         [3.9, 1.75, 1.7, 0x265928],
         [4.95, 1.38, 1.6, 0x306e31],
@@ -1324,13 +1339,16 @@ export function buildBiome(scene) {
       ]) {
         const tier = new THREE.Mesh(new THREE.ConeGeometry(rad * scale, ht * scale, 8), flatMat(col));
         tier.position.y = oy * scale;
+        if (first) { tier.castShadow = true; first = false; }
         tree.add(tier);
       }
     } else {
       // Classic sturdy Varrock Oak
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * scale, 0.44 * scale, 2.1 * scale, 7), flatMat(0x523620));
       trunk.position.y = 1.05 * scale;
+      trunk.castShadow = true;
       tree.add(trunk);
+      let first = true;
       for (const [ox, oy, oz, rad, col] of [
         [0, 2.55, 0, 1.48, 0x2f6b24],
         [0.72, 2.9, 0.35, 1.02, 0x3f7f2d],
@@ -1338,6 +1356,7 @@ export function buildBiome(scene) {
       ]) {
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * scale, 0), flatMat(col));
         crown.position.set(ox * scale, oy * scale, oz * scale);
+        if (first) { crown.castShadow = true; first = false; }
         tree.add(crown);
       }
     }
@@ -1347,7 +1366,7 @@ export function buildBiome(scene) {
     biomeGroup.add(tree);
   }
 
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 16; i++) {
     const ff = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     const base = new THREE.Vector3((Math.random() - 0.5) * 18, 1.0 + Math.random() * 2.5, (Math.random() - 0.5) * 16);
     ff.position.copy(base);
@@ -1370,7 +1389,7 @@ export function buildBiome(scene) {
   }
 
   // 3D Falling Snow Particle System
-  const SNOW_COUNT = 420;
+  const SNOW_COUNT = 240;
   const snowPositions = new Float32Array(SNOW_COUNT * 3);
   for (let i = 0; i < SNOW_COUNT; i++) {
     snowPositions[i * 3] = (Math.random() - 0.5) * 34;
@@ -1387,7 +1406,7 @@ export function buildBiome(scene) {
   biomeGroup.add(snowPoints);
 
   // 3D Slanted Rain Streaks Particle System
-  const RAIN_COUNT = 380;
+  const RAIN_COUNT = 200;
   const rainPos = new Float32Array(RAIN_COUNT * 6);
   for (let i = 0; i < RAIN_COUNT; i++) {
     const rx = (Math.random() - 0.5) * 34;
@@ -1414,6 +1433,7 @@ export function buildBiome(scene) {
   let lightBoost = 1.0;
   let baseWinGlow = 0.9;
   let weatherMode = 'clear';
+  let qualityMode = 'hd';
   let bossActive = false;
   let bossFailing = false;
   let lootBeamTimer = 0;
@@ -1426,7 +1446,6 @@ export function buildBiome(scene) {
     rainLines.visible = isRain;
     for (const sc of snowCaps) sc.visible = isSnow;
     terrain.material.color.setHex(isSnow ? 0xdbeafe : isRain ? 0xcbd5e1 : 0xffffff);
-    terrain.material.roughness = isRain ? 0.42 : 0.92;
   }
 
   // --- 14. Varrock Context Desk & Growing Paper/Scroll Stack (East of Bonfire) ---
@@ -1445,7 +1464,6 @@ export function buildBiome(scene) {
   for (const [lx, lz] of [[-0.62, -0.44], [0.62, -0.44], [-0.62, 0.44], [0.62, 0.44]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), darkWoodMat);
     leg.position.set(lx, 0.36, lz);
-    leg.castShadow = true;
     contextDesk.add(leg);
   }
   const deskBlotter = new THREE.Mesh(
@@ -1489,8 +1507,6 @@ export function buildBiome(scene) {
     if (i % 6 === 4) {
       // Leather-bound context logbook tome
       const book = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.09, 0.56), i % 12 === 4 ? tomeRedMat : tomeBlueMat);
-      book.castShadow = true;
-      book.receiveShadow = true;
       layer.add(book);
       const pages = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.072, 0.52), paperLightMat);
       pages.position.x = 0.025;
@@ -1501,8 +1517,6 @@ export function buildBiome(scene) {
         new THREE.BoxGeometry(0.68 + (i % 3) * 0.04, 0.078, 0.52 + ((i + 1) % 3) * 0.03),
         i % 2 === 0 ? paperLightMat : paperWarmMat
       );
-      ream.castShadow = true;
-      ream.receiveShadow = true;
       layer.add(ream);
       // Ink lines on top sheet
       const ink = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.008, 0.3), inkLineMat);
@@ -1544,10 +1558,11 @@ export function buildBiome(scene) {
     overflowPapers.push(sheet);
   }
 
-  // Warning glow beacon atop the stack when context is getting high
-  const contextGlowLight = new THREE.PointLight(0xef4444, 0, 5.5);
-  contextGlowLight.position.set(0, 2.2, 0);
-  contextDesk.add(contextGlowLight);
+  // Lightweight additive warning halo atop the stack when context is getting high (zero PointLight cost)
+  const contextGlowSprite = createGlowSprite(0xffffff, 2.3, 0.85);
+  contextGlowSprite.position.set(0, 2.2, 0);
+  contextGlowSprite.visible = false;
+  contextDesk.add(contextGlowSprite);
 
   let contextPctVal = 12;
   let visibleLayerCount = 3;
@@ -1960,6 +1975,8 @@ export function buildBiome(scene) {
     return city;
   }
 
+  const contextAnchorVec = new THREE.Vector3();
+
   return {
     group: biomeGroup,
     setCity(cityId) {
@@ -1974,6 +1991,24 @@ export function buildBiome(scene) {
     setSnow(enabled) {
       applyWeather(enabled ? 'snow' : 'clear');
     },
+    setQuality(mode) {
+      qualityMode = mode === 'fast' ? 'fast' : 'hd';
+      const fast = qualityMode === 'fast';
+      if (animated.bonfireLight) animated.bonfireLight.visible = !fast;
+      if (animated.altarLight) animated.altarLight.visible = !fast;
+      animated.fireflies.forEach((ff, idx) => {
+        ff.mesh.visible = !fast || idx < 6;
+      });
+      animated.clouds.forEach((c, idx) => {
+        c.group.visible = !fast || idx < 3;
+      });
+      animated.bonfireEmbers.forEach((be, idx) => {
+        be.mesh.visible = !fast || idx % 2 === 0;
+      });
+      animated.bonfireSmoke.forEach((bs, idx) => {
+        bs.mesh.visible = !fast || idx < 2;
+      });
+    },
     setContextPct(pct) {
       contextPctVal = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
       visibleLayerCount = Math.max(1, Math.min(MAX_STACK_LAYERS, Math.ceil((contextPctVal / 100) * MAX_STACK_LAYERS)));
@@ -1984,15 +2019,19 @@ export function buildBiome(scene) {
       for (let i = 0; i < overflowPapers.length; i++) {
         overflowPapers[i].visible = i < overflowCount;
       }
-      contextGlowLight.position.y = 0.95 + visibleLayerCount * 0.095;
+      contextGlowSprite.position.y = 1.05 + visibleLayerCount * 0.095;
       if (contextPctVal >= 80) {
-        contextGlowLight.color.setHex(0xef4444);
+        contextGlowSprite.visible = true;
+        contextGlowSprite.material.color.setHex(0xef4444);
       } else if (contextPctVal >= 60) {
-        contextGlowLight.color.setHex(0xf59e0b);
+        contextGlowSprite.visible = true;
+        contextGlowSprite.material.color.setHex(0xf59e0b);
+      } else {
+        contextGlowSprite.visible = false;
       }
     },
     getContextAnchor() {
-      return new THREE.Vector3(contextDesk.position.x, 1.15 + visibleLayerCount * 0.095, contextDesk.position.z);
+      return contextAnchorVec.set(contextDesk.position.x, 1.15 + visibleLayerCount * 0.095, contextDesk.position.z);
     },
     setBossState(active, failing = false, triggerLoot = false, bossId = null, spot = null) {
       bossActive = active;
@@ -2055,26 +2094,23 @@ export function buildBiome(scene) {
     },
     update(time, dt) {
       const flicker = Math.sin(time * 13) * 0.18 + Math.cos(time * 21) * 0.12;
-      animated.forgeLight.intensity = (2.8 + flicker * 1.2) * lightBoost;
-      if (animated.bonfireLight) {
+      if (animated.bonfireLight && animated.bonfireLight.visible) {
         animated.bonfireLight.intensity = (4.2 + flicker * 1.8) * lightBoost;
       }
       // Context Scroll Stack: sways precariously & glows crimson/amber as context fills up!
       if (contextPctVal >= 80) {
         stackTower.rotation.z = Math.sin(time * 3.4) * 0.068 + Math.cos(time * 7.2) * 0.014;
         stackTower.rotation.x = Math.cos(time * 2.8) * 0.042;
-        contextGlowLight.intensity = (1.6 + Math.sin(time * 6.5) * 0.9) * lightBoost;
+        const pulse = 2.1 + Math.sin(time * 6.5) * 0.55;
+        contextGlowSprite.scale.set(pulse, pulse, 1);
       } else if (contextPctVal >= 60) {
         stackTower.rotation.z = Math.sin(time * 2.0) * 0.028;
         stackTower.rotation.x = Math.cos(time * 1.7) * 0.016;
-        contextGlowLight.intensity = (0.75 + Math.sin(time * 3.2) * 0.25) * lightBoost;
+        const pulse = 1.65 + Math.sin(time * 3.2) * 0.25;
+        contextGlowSprite.scale.set(pulse, pulse, 1);
       } else {
         stackTower.rotation.z *= 0.9;
         stackTower.rotation.x *= 0.9;
-        contextGlowLight.intensity = 0;
-      }
-      for (const tl of animated.torchLights) {
-        tl.intensity = (1.65 + flicker * 0.65) * lightBoost;
       }
 
       animated.flames.forEach((fl, i) => {
@@ -2095,6 +2131,7 @@ export function buildBiome(scene) {
         bf.mesh.rotation.y = time * 1.6 + bf.ph;
       }
       for (const be of animated.bonfireEmbers) {
+        if (!be.mesh.visible) continue;
         const cyc = (time * be.speed + be.phase) % 1;
         const spiral = be.angle + time * 1.15 + cyc * 2.2;
         const r = be.radius * (0.65 + cyc * 0.9);
@@ -2102,6 +2139,7 @@ export function buildBiome(scene) {
         be.mesh.scale.setScalar(Math.max(0.15, (1 - cyc) * 1.25));
       }
       for (const bs of animated.bonfireSmoke) {
+        if (!bs.mesh.visible) continue;
         const cyc = (time * 0.34 + bs.offset) % 1;
         bs.mesh.position.set(
           Math.sin(time * 1.1 + bs.offset * 6) * 0.35 + cyc * 0.45,
@@ -2143,7 +2181,9 @@ export function buildBiome(scene) {
         prifRing.position.y = 5.4 + Math.sin(time * 2.1) * 0.22;
       }
       animated.altarBeam.material.opacity = (0.15 + Math.sin(time * 2.8) * 0.06) * Math.min(1.5, lightBoost);
-      animated.altarLight.intensity = (2.8 + Math.sin(time * 3.1) * 0.55) * lightBoost;
+      if (animated.altarLight && animated.altarLight.visible) {
+        animated.altarLight.intensity = (2.8 + Math.sin(time * 3.1) * 0.55) * lightBoost;
+      }
 
       for (const wm of animated.waterMats) wm.uniforms.uTime.value = time;
       animated.bobber.position.y = -0.16 + Math.sin(time * 3.2) * 0.04;
@@ -2203,12 +2243,14 @@ export function buildBiome(scene) {
         sp.mesh.rotation.y = time * 2.5;
       }
       for (const ff of animated.fireflies) {
+        if (!ff.mesh.visible) continue;
         ff.mesh.position.x = ff.base.x + Math.sin(time * ff.speed + ff.phase) * 0.7;
         ff.mesh.position.y = ff.base.y + Math.cos(time * ff.speed * 1.4 + ff.phase) * 0.35;
         ff.mesh.position.z = ff.base.z + Math.cos(time * ff.speed + ff.phase) * 0.7;
         ff.mesh.scale.setScalar((0.65 + Math.sin(time * 5 + ff.phase) * 0.35) * Math.min(1.5, lightBoost));
       }
       for (const c of animated.clouds) {
+        if (!c.group.visible) continue;
         c.group.position.x += dt * c.speed;
         if (c.group.position.x > 26) c.group.position.x = -26;
       }

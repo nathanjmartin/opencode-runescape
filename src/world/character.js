@@ -2,14 +2,20 @@ import * as THREE from 'three';
 import { STATIONS, ACTIVE_LAYOUT, inferArchetype } from '../state/mapping.js';
 
 function flatMat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({
+  const base = {
     color,
     flatShading: true,
-    roughness: opts.roughness ?? 0.72,
-    metalness: opts.metalness ?? 0.12,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
-  });
+  };
+  if ((opts.metalness ?? 0) > 0.45) {
+    return new THREE.MeshPhongMaterial({
+      ...base,
+      specular: 0x778899,
+      shininess: Math.round(28 + (1 - (opts.roughness ?? 0.35)) * 45),
+    });
+  }
+  return new THREE.MeshLambertMaterial(base);
 }
 
 const ARCHETYPE_PALETTES = {
@@ -80,6 +86,7 @@ export class AgentCharacter {
     this.target = this.pos.clone();
     this.lookTarget = new THREE.Vector3(startStation.x, 0, startStation.z);
     this.facing = Math.atan2(this.lookTarget.x - this.pos.x, this.lookTarget.z - this.pos.z);
+    this._overheadAnchor = new THREE.Vector3();
 
     this.walkPhase = Math.random() * Math.PI * 2;
     this.actionPhase = 0;
@@ -125,6 +132,7 @@ export class AgentCharacter {
     );
     torso.scale.set(1.08, 1, 0.68);
     torso.position.set(0, 1.1, 0);
+    torso.castShadow = true;
     bodyPivot.add(torso);
 
     const belt = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.42), flatMat(0x2d1d11));
@@ -150,6 +158,7 @@ export class AgentCharacter {
     capeGroup.position.set(0, 1.46, -0.22);
     const capeMain = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.96, 0.07), flatMat(capeColor, { roughness: 0.82 }));
     capeMain.position.y = -0.48;
+    capeMain.castShadow = true;
     capeGroup.add(capeMain);
     for (const tx of [-0.25, 0.25]) {
       const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 0.085), flatMat(pal.trim, { metalness: 0.45 }));
@@ -163,6 +172,7 @@ export class AgentCharacter {
     // Head
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.4), flatMat(0xf1c29b));
     head.position.set(0, 1.72, 0);
+    head.castShadow = true;
     bodyPivot.add(head);
 
     // Role Headgear
@@ -251,8 +261,6 @@ export class AgentCharacter {
 
     this.group.traverse((child) => {
       if (child.isMesh && child !== this.selectRing) {
-        child.castShadow = true;
-        child.receiveShadow = true;
         child.userData.interact = {
           type: 'agent',
           id: this.agent.id,
@@ -407,10 +415,10 @@ export class AgentCharacter {
   getOverheadAnchor() {
     if (this.isSleepingInside) {
       const roof = ACTIVE_LAYOUT.cottages[this.slotIndex % ACTIVE_LAYOUT.cottages.length]?.roof;
-      if (roof) return new THREE.Vector3(roof.x, 5.3, roof.z);
-      return new THREE.Vector3(this.pos.x + (this.pos.x < 0 ? -1.4 : 1.4), 5.3, this.pos.z);
+      if (roof) return this._overheadAnchor.set(roof.x, 5.3, roof.z);
+      return this._overheadAnchor.set(this.pos.x + (this.pos.x < 0 ? -1.4 : 1.4), 5.3, this.pos.z);
     }
-    return new THREE.Vector3(this.pos.x, this.pos.y + 2.65, this.pos.z);
+    return this._overheadAnchor.set(this.pos.x, this.pos.y + 2.65, this.pos.z);
   }
 
   update(time, dt) {

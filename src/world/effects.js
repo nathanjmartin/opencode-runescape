@@ -13,11 +13,25 @@ export class EffectsManager {
     this.owls = [];
     this.agentOverlays = new Map();
     this.sharedGeo = new THREE.OctahedronGeometry(0.085, 0);
+    this.sparkMats = new Map();
+    this._projVec = new THREE.Vector3();
+    this._owlVec = new THREE.Vector3();
+    this._bossDom = null;
+    this._ctxDom = null;
+  }
+
+  _getSparkMat(colorHex) {
+    let mat = this.sparkMats.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this.sparkMats.set(colorHex, mat);
+    }
+    return mat;
   }
 
   spawnBurst(origin, colorHex, count = 7, speed = 2.6) {
+    const mat = this._getSparkMat(colorHex);
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
       const mesh = new THREE.Mesh(this.sharedGeo, mat);
       mesh.position.copy(origin);
       const angle = Math.random() * Math.PI * 2;
@@ -37,10 +51,9 @@ export class EffectsManager {
     for (let wave = 0; wave < 3; wave++) {
       setTimeout(() => {
         const center = origin.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 2.8 + wave * 0.55, (Math.random() - 0.5) * 0.7));
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 14; i++) {
           const col = palette[(i + wave) % palette.length];
-          const mat = new THREE.MeshBasicMaterial({ color: col });
-          const mesh = new THREE.Mesh(this.sharedGeo, mat);
+          const mesh = new THREE.Mesh(this.sharedGeo, this._getSparkMat(col));
           mesh.position.copy(center);
           const theta = Math.random() * Math.PI * 2;
           const phi = Math.acos(2 * Math.random() - 1);
@@ -61,12 +74,12 @@ export class EffectsManager {
     const owl = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.24, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: accentHex, emissiveIntensity: 0.55, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xfef3c7, emissive: accentHex, emissiveIntensity: 0.55, flatShading: true })
     );
     owl.add(body);
 
     const wingGeo = new THREE.BoxGeometry(0.52, 0.05, 0.22);
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0xe7d6b5, emissive: accentHex, emissiveIntensity: 0.35, flatShading: true });
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0xe7d6b5, emissive: accentHex, emissiveIntensity: 0.35, flatShading: true });
     const leftWing = new THREE.Mesh(wingGeo, wingMat);
     leftWing.position.set(-0.3, 0.05, 0);
     const rightWing = new THREE.Mesh(wingGeo, wingMat);
@@ -76,7 +89,7 @@ export class EffectsManager {
     // Carried scroll glow underneath
     const scroll = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 0.32, 6),
-      new THREE.MeshBasicMaterial({ color: accentHex })
+      this._getSparkMat(accentHex)
     );
     scroll.rotation.z = Math.PI / 2;
     scroll.position.y = -0.22;
@@ -117,15 +130,18 @@ export class EffectsManager {
     if (!pt.visible) return;
     const el = document.createElement('div');
     el.className = `hitsplat ${variant}`;
-    el.style.left = `${pt.x}px`;
-    el.style.top = `${pt.y}px`;
+    el.style.left = `${Math.round(pt.x)}px`;
+    el.style.top = `${Math.round(pt.y)}px`;
     el.textContent = String(value);
     this.overlayLayer.appendChild(el);
     setTimeout(() => el.remove(), 1200);
   }
 
   syncOverlays(characters, camera, viewportEl, bossInfo = null, contextInfo = null) {
-    const activeIds = new Set(characters.map((c) => c.agent.id));
+    const vw = viewportEl.clientWidth;
+    const vh = viewportEl.clientHeight;
+    const activeIds = new Set();
+    for (const ch of characters) activeIds.add(ch.agent.id);
     for (const [id, dom] of this.agentOverlays.entries()) {
       if (!activeIds.has(id)) {
         dom.wrap.remove();
@@ -150,104 +166,178 @@ export class EffectsManager {
         plate.className = 'overhead-nameplate';
         wrap.append(chat, bar, plate);
         this.overlayLayer.appendChild(wrap);
-        dom = { wrap, chat, bar, barFill, plate };
+        dom = {
+          wrap, chat, bar, barFill, plate,
+          visible: true, x: NaN, y: NaN,
+          chatText: '', alert: false, busy: null, barW: '', barBg: '', plateText: '',
+        };
         this.agentOverlays.set(ch.agent.id, dom);
       }
 
-      const pt = this.project(ch.getOverheadAnchor(), camera, viewportEl);
+      const pt = this.project(ch.getOverheadAnchor(), camera, viewportEl, vw, vh);
       if (!pt.visible) {
-        dom.wrap.style.display = 'none';
+        if (dom.visible) {
+          dom.wrap.style.display = 'none';
+          dom.visible = false;
+        }
         continue;
       }
 
-      dom.wrap.style.display = 'flex';
-      dom.wrap.style.left = `${pt.x}px`;
-      dom.wrap.style.top = `${pt.y}px`;
+      if (!dom.visible) {
+        dom.wrap.style.display = 'flex';
+        dom.visible = true;
+      }
+      const rx = Math.round(pt.x);
+      const ry = Math.round(pt.y);
+      if (rx !== dom.x || ry !== dom.y) {
+        dom.wrap.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+        dom.x = rx;
+        dom.y = ry;
+      }
 
       const showChat = ch.state.chat && now < ch.state.chatUntil;
-      dom.chat.textContent = showChat ? ch.state.chat : '';
-      dom.chat.classList.toggle('alert', ch.state.status === 'permission');
+      const nextChat = showChat ? ch.state.chat : '';
+      if (nextChat !== dom.chatText) {
+        dom.chat.textContent = nextChat;
+        dom.chatText = nextChat;
+      }
+      const isAlert = ch.state.status === 'permission';
+      if (isAlert !== dom.alert) {
+        dom.chat.classList.toggle('alert', isAlert);
+        dom.alert = isAlert;
+      }
 
       const busy = ch.state.status !== 'idle';
-      dom.bar.style.display = busy ? 'block' : 'none';
-      dom.barFill.style.width = ch.state.status === 'permission' ? '45%' : '100%';
-      dom.barFill.style.background = ch.state.status === 'permission' ? '#eab308' : '#22c55e';
+      if (busy !== dom.busy) {
+        dom.bar.style.display = busy ? 'block' : 'none';
+        dom.busy = busy;
+      }
+      const nextW = isAlert ? '45%' : '100%';
+      if (nextW !== dom.barW) {
+        dom.barFill.style.width = nextW;
+        dom.barW = nextW;
+      }
+      const nextBg = isAlert ? '#eab308' : '#22c55e';
+      if (nextBg !== dom.barBg) {
+        dom.barFill.style.background = nextBg;
+        dom.barBg = nextBg;
+      }
 
-      dom.plate.textContent = ch.isSleepingInside
+      const nextPlate = ch.isSleepingInside
         ? `${ch.agent.name} (Sleeping)`
         : `${ch.agent.name} (lvl-${ch.agent.level})`;
+      if (nextPlate !== dom.plateText) {
+        dom.plate.textContent = nextPlate;
+        dom.plateText = nextPlate;
+      }
     }
 
-    // Optional Boss HP Bar overlay above active Varrock Boss
-    let bossDom = document.getElementById('boss-overlay');
+    // Optional Boss HP Bar overlay above active Boss
     if (bossInfo && bossInfo.active) {
-      if (!bossDom) {
-        bossDom = document.createElement('div');
-        bossDom.id = 'boss-overlay';
-        bossDom.className = 'overhead-wrap';
-        bossDom.innerHTML = `<div class="boss-tag" id="boss-tag-text">Dark Wizard Bug (lvl-72)</div><div class="overhead-bar boss-bar"><div class="overhead-bar-fill" id="boss-hp-fill"></div></div>`;
-        this.overlayLayer.appendChild(bossDom);
+      if (!this._bossDom) {
+        const wrap = document.createElement('div');
+        wrap.id = 'boss-overlay';
+        wrap.className = 'overhead-wrap';
+        wrap.innerHTML = `<div class="boss-tag" id="boss-tag-text">Dark Wizard Bug (lvl-72)</div><div class="overhead-bar boss-bar"><div class="overhead-bar-fill" id="boss-hp-fill"></div></div>`;
+        this.overlayLayer.appendChild(wrap);
+        this._bossDom = {
+          wrap,
+          tag: wrap.querySelector('#boss-tag-text'),
+          fill: wrap.querySelector('#boss-hp-fill'),
+          visible: true, x: NaN, y: NaN, label: '', color: '', hpW: '', bg: '',
+        };
       }
-      const bpt = this.project(bossInfo.anchor, camera, viewportEl);
+      const bd = this._bossDom;
+      const bpt = this.project(bossInfo.anchor, camera, viewportEl, vw, vh);
       if (bpt.visible) {
-        bossDom.style.display = 'flex';
-        bossDom.style.left = `${bpt.x}px`;
-        bossDom.style.top = `${bpt.y}px`;
-        const tag = document.getElementById('boss-tag-text');
-        if (tag) {
-          tag.textContent = bossInfo.label || 'Dark Wizard Bug (lvl-72)';
-          if (bossInfo.color) tag.style.borderColor = bossInfo.color;
+        if (!bd.visible) { bd.wrap.style.display = 'flex'; bd.visible = true; }
+        const rx = Math.round(bpt.x);
+        const ry = Math.round(bpt.y);
+        if (rx !== bd.x || ry !== bd.y) {
+          bd.wrap.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+          bd.x = rx; bd.y = ry;
         }
-        const fill = document.getElementById('boss-hp-fill');
-        if (fill) {
-          fill.style.width = `${Math.max(0, Math.min(100, bossInfo.hpPct))}%`;
-          fill.style.background = bossInfo.failing ? '#ef4444' : '#22c55e';
+        const nextLabel = bossInfo.label || 'Dark Wizard Bug (lvl-72)';
+        if (bd.tag && nextLabel !== bd.label) {
+          bd.tag.textContent = nextLabel;
+          bd.label = nextLabel;
         }
-      } else {
-        bossDom.style.display = 'none';
+        if (bd.tag && bossInfo.color && bossInfo.color !== bd.color) {
+          bd.tag.style.borderColor = bossInfo.color;
+          bd.color = bossInfo.color;
+        }
+        const nextHpW = `${Math.max(0, Math.min(100, bossInfo.hpPct))}%`;
+        if (bd.fill && nextHpW !== bd.hpW) {
+          bd.fill.style.width = nextHpW;
+          bd.hpW = nextHpW;
+        }
+        const nextBg = bossInfo.failing ? '#ef4444' : '#22c55e';
+        if (bd.fill && nextBg !== bd.bg) {
+          bd.fill.style.background = nextBg;
+          bd.bg = nextBg;
+        }
+      } else if (bd.visible) {
+        bd.wrap.style.display = 'none';
+        bd.visible = false;
       }
-    } else if (bossDom) {
-      bossDom.style.display = 'none';
+    } else if (this._bossDom && this._bossDom.visible) {
+      this._bossDom.wrap.style.display = 'none';
+      this._bossDom.visible = false;
     }
 
     // Optional Context Scroll Stack floating warning badge when context >= 60%
-    let ctxDom = document.getElementById('context-stack-overlay');
     if (contextInfo && contextInfo.pct >= 60 && contextInfo.anchor) {
-      if (!ctxDom) {
-        ctxDom = document.createElement('div');
-        ctxDom.id = 'context-stack-overlay';
-        ctxDom.className = 'overhead-wrap';
-        ctxDom.innerHTML = `<div class="context-tag" id="context-tag-text"></div>`;
-        this.overlayLayer.appendChild(ctxDom);
+      if (!this._ctxDom) {
+        const wrap = document.createElement('div');
+        wrap.id = 'context-stack-overlay';
+        wrap.className = 'overhead-wrap';
+        wrap.innerHTML = `<div class="context-tag" id="context-tag-text"></div>`;
+        this.overlayLayer.appendChild(wrap);
+        this._ctxDom = {
+          wrap,
+          tag: wrap.querySelector('#context-tag-text'),
+          visible: true, x: NaN, y: NaN, text: '', critical: false,
+        };
       }
-      const cpt = this.project(contextInfo.anchor, camera, viewportEl);
+      const cd = this._ctxDom;
+      const cpt = this.project(contextInfo.anchor, camera, viewportEl, vw, vh);
       if (cpt.visible) {
-        ctxDom.style.display = 'flex';
-        ctxDom.style.left = `${cpt.x}px`;
-        ctxDom.style.top = `${cpt.y}px`;
-        const tag = document.getElementById('context-tag-text');
-        if (tag) {
-          const high = contextInfo.pct >= 80;
-          tag.textContent = high
-            ? `📜 Context ${contextInfo.pct}% — /compact!`
-            : `📜 Context ${contextInfo.pct}%`;
-          tag.classList.toggle('critical', high);
+        if (!cd.visible) { cd.wrap.style.display = 'flex'; cd.visible = true; }
+        const rx = Math.round(cpt.x);
+        const ry = Math.round(cpt.y);
+        if (rx !== cd.x || ry !== cd.y) {
+          cd.wrap.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+          cd.x = rx; cd.y = ry;
         }
-      } else {
-        ctxDom.style.display = 'none';
+        const high = contextInfo.pct >= 80;
+        const nextText = high
+          ? `📜 Context ${contextInfo.pct}% — /compact!`
+          : `📜 Context ${contextInfo.pct}%`;
+        if (cd.tag && nextText !== cd.text) {
+          cd.tag.textContent = nextText;
+          cd.text = nextText;
+        }
+        if (cd.tag && high !== cd.critical) {
+          cd.tag.classList.toggle('critical', high);
+          cd.critical = high;
+        }
+      } else if (cd.visible) {
+        cd.wrap.style.display = 'none';
+        cd.visible = false;
       }
-    } else if (ctxDom) {
-      ctxDom.style.display = 'none';
+    } else if (this._ctxDom && this._ctxDom.visible) {
+      this._ctxDom.wrap.style.display = 'none';
+      this._ctxDom.visible = false;
     }
   }
 
-  project(worldPos, camera, viewportEl) {
-    const v = worldPos.clone().project(camera);
+  project(worldPos, camera, viewportEl, vw = viewportEl.clientWidth, vh = viewportEl.clientHeight) {
+    const v = this._projVec.copy(worldPos).project(camera);
     const visible = v.z >= -1 && v.z <= 1;
     return {
       visible,
-      x: (v.x * 0.5 + 0.5) * viewportEl.clientWidth,
-      y: (-v.y * 0.5 + 0.5) * viewportEl.clientHeight,
+      x: (v.x * 0.5 + 0.5) * vw,
+      y: (-v.y * 0.5 + 0.5) * vh,
     };
   }
 
@@ -257,7 +347,6 @@ export class EffectsManager {
       p.life -= dt;
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
-        p.mesh.material.dispose();
         this.particles.splice(i, 1);
         continue;
       }
@@ -278,7 +367,7 @@ export class EffectsManager {
         this.owls.splice(i, 1);
         continue;
       }
-      const pos = o.start.clone().lerp(o.end, o.t);
+      const pos = this._owlVec.copy(o.start).lerp(o.end, o.t);
       pos.y += Math.sin(o.t * Math.PI) * 3.1;
       o.group.position.copy(pos);
       o.group.lookAt(o.end.x, pos.y, o.end.z);
@@ -286,7 +375,7 @@ export class EffectsManager {
       o.leftWing.rotation.z = flap;
       o.rightWing.rotation.z = -flap;
       o.sparkAccum += dt;
-      if (o.sparkAccum > 0.08) {
+      if (o.sparkAccum > 0.1) {
         o.sparkAccum = 0;
         this.spawnBurst(pos, o.accentHex, 1, 0.8);
       }
